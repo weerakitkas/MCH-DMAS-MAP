@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MCH SCP Map Viewer</title>
+  <style>
+    :root {
+      --bg: #eef4f2;
+      --panel-bg: rgba(255, 255, 255, 0.92);
+      --text: #1e293b;
+      --accent: #1f9e8f;
+      --btn-bg: #fff;
+      --btn-border: #cbd5e1;
+      --btn-hover: #f8fafc;
+    }
+    body.dark-mode {
+      --bg: #0b1120;
+      --panel-bg: rgba(15, 23, 42, 0.88);
+      --text: #f1f5f9;
+      --accent: #38bdf8;
+      --btn-bg: #1e293b;
+      --btn-border: #334155;
+      --btn-hover: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--text); transition: background 0.3s, color 0.3s; }
+    #mapCanvas { display: block; width: 100vw; height: 100vh; }
+    .panel { position: absolute; top: 16px; left: 16px; display: flex; gap: 8px; z-index: 10; background: var(--panel-bg); padding: 10px 14px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); backdrop-filter: blur(8px); align-items: center; border: 1px solid var(--btn-border); }
+    select, button { padding: 8px 12px; border: 1px solid var(--btn-border); border-radius: 6px; background: var(--btn-bg); cursor: pointer; font-size: 14px; font-weight: 500; color: var(--text); transition: all 0.2s; }
+    button:hover, select:hover { background: var(--btn-hover); border-color: var(--accent); }
+    button:active { transform: scale(0.98); }
+    .info-box { position: absolute; bottom: 16px; left: 16px; background: var(--panel-bg); padding: 12px 16px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.15); font-size: 14px; pointer-events: none; max-width: 300px; border: 1px solid var(--btn-border); transition: all 0.2s; }
+    .info-box.hover-active {
+      border: 1.5px solid #0284c7;
+      background: #ffffff;
+      color: #000000;
+      box-shadow: 0 6px 20px rgba(2, 132, 199, 0.25);
+    }
+    body.dark-mode .info-box.hover-active {
+      border: 1.5px solid #38bdf8;
+      background: #0b1120;
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.25);
+    }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <select id="floorSelect"></select>
+    <button id="zoomIn">Zoom +</button>
+    <button id="zoomOut">Zoom -</button>
+    <button id="resetView">Reset</button>
+    <button id="themeToggle" title="สลับโหมดกลางวัน/กลางคืน">🌙 กลางคืน</button>
+    <a href="builder.html" style="text-decoration:none;"><button type="button" style="background:#0284c7;color:#fff;border-color:#0284c7;">🛠️ แก้ไขแผนที่ (Builder)</button></a>
+  </div>
+  <div class="info-box" id="infoBox">คลิกเลือกห้องหรือเลื่อนแผนที่</div>
+  <canvas id="mapCanvas"></canvas>
+
+  <script type="module">
+    const { IsoMap } = await import(`./js/iso.js?v=${Date.now()}`);
+
+    let map = null;
+
+    async function init() {
+      const canvas = document.getElementById('mapCanvas');
+      map = new IsoMap(canvas);
+
+      const res = await fetch('map.json');
+      const data = await res.json();
+      map.setMap(data);
+
+      const select = document.getElementById('floorSelect');
+      select.innerHTML = data.floors.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+      
+      map.setFloor('flr_campus');
+      select.value = 'flr_campus';
+
+      select.onchange = (e) => map.setFloor(e.target.value);
+      document.getElementById('zoomIn').onclick = () => { map.scale *= 1.25; map.dirty = true; };
+      document.getElementById('zoomOut').onclick = () => { map.scale /= 1.25; map.dirty = true; };
+      document.getElementById('resetView').onclick = () => { map.scale = 12; map.pan = [0,0]; map.dirty = true; };
+
+      let currentTheme = 'light';
+      const themeBtn = document.getElementById('themeToggle');
+      themeBtn.onclick = () => {
+        currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+        document.body.classList.toggle('dark-mode', currentTheme === 'dark');
+        themeBtn.textContent = currentTheme === 'dark' ? '☀️ กลางวัน' : '🌙 กลางคืน';
+        map.setTheme(currentTheme);
+      };
+
+      map.on('hover', ({ room }) => {
+        const info = document.getElementById('infoBox');
+        if (room) {
+          const r = map.rooms?.[room] || map.doc?.rooms?.find(x => x.id === room);
+          if (r) {
+            info.classList.add('hover-active');
+            info.innerHTML = `<b>${r.name || r.id}</b>${r.short_name && r.short_name !== r.name ? ` (${r.short_name})` : ''}<br><b>ประเภท:</b> ${r.type || (r.kind === 'building' ? 'อาคาร' : 'แผนก')}`;
+            return;
+          }
+        }
+        info.classList.remove('hover-active');
+        info.innerHTML = 'คลิกเลือกห้องหรือเลื่อนแผนที่';
+      });
+
+      map.on('floor', (floorId) => {
+        select.value = floorId;
+      });
+
+      map.on('roomclick', (room) => {
+        document.getElementById('infoBox').innerHTML = `<b>ห้อง:</b> ${room.name || room.id}<br><b>ประเภท:</b> ${room.type || 'ทั่วไป'}`;
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
