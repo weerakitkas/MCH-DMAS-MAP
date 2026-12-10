@@ -86,6 +86,34 @@ export function shade(hex, f) {
   const m = (v) => Math.max(0, Math.min(255, Math.round(f >= 1 ? v + (255 - v) * (f - 1) : v * f)));
   return `rgb(${m(r)},${m(g)},${m(b)})`;
 }
+
+const INK = 'rgba(67, 45, 110, 0.55)';
+const INK_SOLID = '#43306e';
+const SHADOW_TONE = '#8f7cc8';
+const TREE_KINDS = [
+  { lit: '#93d68b', dark: '#5ea67b', weight: 6 },
+  { lit: '#f9b8d6', dark: '#d98ab8', weight: 4, blossom: true },
+  { lit: '#f7dc72', dark: '#d6ae4f', weight: 2, blossom: true },
+  { lit: '#86d68c', dark: '#4f9e72', weight: 0, palm: true },
+];
+const FLOWER_COLORS = ['#ffffff', '#f9a8cf', '#fde68a', '#e9d5ff'];
+const PETAL_COLORS = ['#f9a8cf', '#fbcfe8', '#ffffff', '#fde68a'];
+const CAR_PASTELS = ['#f9a8cf', '#c4b5fd', '#fde68a', '#ffffff', '#fca5a5', '#a5b4fc', '#fbcfe8'];
+
+function isHex6(c) { return /^#[0-9a-f]{6}$/i.test(c || ''); }
+function mixHex(a, b, t) {
+  if (!isHex6(a) || !isHex6(b)) return a;
+  const x = hexToRgb(a), y = hexToRgb(b);
+  const h = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return `#${h(x[0] + (y[0] - x[0]) * t)}${h(x[1] + (y[1] - x[1]) * t)}${h(x[2] + (y[2] - x[2]) * t)}`;
+}
+function pastelHex(hex) { return isHex6(hex) ? mixHex(hex, '#ffffff', 0.30) : hex; }
+function toonShade(color, light, isDark = false) {
+  if (!isHex6(color)) return shade(color, 0.8 + 0.16 * light);
+  const base = isDark ? mixHex(color, '#1e1b4b', 0.52) : color;
+  if (light > 0.05) return mixHex(base, '#ffffff', isDark ? 0.08 : 0.08 + 0.08 * light);
+  return mixHex(base, isDark ? '#0f172a' : SHADOW_TONE, 0.28 - 0.08 * light);
+}
 export function hash(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -305,6 +333,32 @@ export class IsoMap {
     this._theme = mode;
     setTheme(mode);
     this._layerKey = null;
+    this.dirty = true;
+  }
+
+  setTraffic(enabled) {
+    this.opts.traffic = !!enabled;
+    this._layerKey = null;
+    this.dirty = true;
+  }
+
+  setEnhancedCampus(enabled) {
+    this.opts.enhancedCampus = !!enabled;
+    if (this.doc?.floors) {
+      for (const f of this.doc.floors) this._buildFloor(f);
+    }
+    this._layerKey = null;
+    this.dirty = true;
+  }
+
+  focusRoom(id) {
+    const r = this.rooms?.[id];
+    if (!r) return;
+    if (r.floor_id && r.floor_id !== this.floorId) this.setFloor(r.floor_id);
+    this.highlightRoom = id;
+    this._focusTarget = centroid(r.polygon);
+    const minScale = this.floors?.[this.floorId]?.style === 'campus' ? 3.8 : 10;
+    if (this.scale < minScale) this._zoomAnim = { target: minScale };
     this.dirty = true;
   }
 
@@ -533,6 +587,8 @@ export class IsoMap {
 
   // ลานจอดรถ (ผิวยาง + เส้นช่องจอด) และสนามฟุตบอล (หญ้าลายทาง + เส้นสนาม) วาดบนพื้น
   _drawCampusGround(ctx, f) {
+    const isDark = this._theme === 'dark';
+    const anime = this.opts.enhancedCampus !== false;
     const fill = (pts, color) => { this._polyPath(ctx, pts, 0); ctx.fillStyle = color; ctx.fill(); };
     const line = (pts, color, w) => {
       ctx.beginPath();
@@ -541,28 +597,55 @@ export class IsoMap {
     };
     const o = this.project(0, 0), ux = this.project(1, 0);
     const ppm = Math.hypot(ux[0] - o[0], ux[1] - o[1]);
+
+    // กอหญ้าและดอกไม้พาสเทลกระจายบนสนาม
+    if (anime && this._campusDecor?.flowers && this.scale >= 1.0) {
+      const s = this.scale;
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const fl of this._campusDecor.flowers) {
+        const p = this.project(fl.x, fl.y, 0.02);
+        if (p[0] < -10 || p[1] < -10 || p[0] > this.w + 10 || p[1] > this.h + 10) continue;
+        if (fl.tuft) {
+          const t = Math.max(2, s * 0.55);
+          ctx.strokeStyle = isDark ? '#4d7c6f' : '#7cc47a';
+          ctx.lineWidth = Math.max(0.8, s * 0.12);
+          ctx.beginPath();
+          ctx.moveTo(p[0] - t * 0.5, p[1]); ctx.lineTo(p[0] - t * 0.7, p[1] - t);
+          ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0], p[1] - t * 1.2);
+          ctx.moveTo(p[0] + t * 0.5, p[1]); ctx.lineTo(p[0] + t * 0.7, p[1] - t);
+          ctx.stroke();
+        } else {
+          const r = Math.max(1.1, s * 0.24);
+          ctx.fillStyle = isDark ? mixHex(fl.color, '#312e81', 0.45) : fl.color;
+          ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.4, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
     for (const r of this.doc.rooms) {
       if (r.floor_id !== f.id || (r.decor !== 'parking' && r.decor !== 'field')) continue;
       const b = bbox(r.polygon);
       const box = (x1, y1, x2, y2) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
       if (r.decor === 'parking') {
-        fill(box(b.x1 - 0.6, b.y1 - 0.6, b.x2 + 0.6, b.y2 + 0.6), 'rgba(255,255,255,0.95)');
-        fill(box(b.x1, b.y1, b.x2, b.y2), '#66737a');
-        for (const s of parkingStalls(b)) line(s.edge, 'rgba(255,255,255,0.8)', Math.max(0.6, 0.12 * ppm));
+        fill(box(b.x1 - 0.7, b.y1 - 0.7, b.x2 + 0.7, b.y2 + 0.7), isDark ? '#334155' : '#efeaf8');
+        fill(box(b.x1, b.y1, b.x2, b.y2), isDark ? '#474363' : (anime ? '#aaa6bd' : '#66737a'));
+        for (const s of parkingStalls(b)) line(s.edge, isDark ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.85)', Math.max(0.6, 0.12 * ppm));
       } else {
-        fill(box(b.x1 - 1.5, b.y1 - 1.5, b.x2 + 1.5, b.y2 + 1.5), '#5aa65e');
-        const horiz = b.x2 - b.x1 >= b.y2 - b.y1, len = horiz ? b.x2 - b.x1 : b.y2 - b.y1;
-        for (let i = 0, n = Math.round(len / 5); i < n; i += 2) {           // หญ้าตัดลายทาง
-          const a0 = (len * i) / n, a1 = (len * (i + 1)) / n;
-          fill(horiz ? box(b.x1 + a0, b.y1, b.x1 + a1, b.y2) : box(b.x1, b.y1 + a0, b.x2, b.y1 + a1), 'rgba(255,255,255,0.10)');
-        }
-        const w = Math.max(0.8, 0.14 * ppm), white = 'rgba(255,255,255,0.92)', m = 1.2;
+        // สนามบาส/ลานกีฬาโทนส้มพาสเทล (เหมือนต้นฉบับ)
+        fill(box(b.x1 - 1.2, b.y1 - 1.2, b.x2 + 1.2, b.y2 + 1.2), isDark ? '#6b4c57' : '#f2b38f');
+        fill(box(b.x1, b.y1, b.x2, b.y2), isDark ? '#5c3f52' : '#e6967a');
+        const horiz = b.x2 - b.x1 >= b.y2 - b.y1;
+        const w = Math.max(0.8, 0.14 * ppm), white = 'rgba(255,255,255,0.92)', m = 1.5;
         const X1 = b.x1 + m, X2 = b.x2 - m, Y1 = b.y1 + m, Y2 = b.y2 - m, cx = (X1 + X2) / 2, cy = (Y1 + Y2) / 2;
         line([...box(X1, Y1, X2, Y2), [X1, Y1]], white, w);
         line(horiz ? [[cx, Y1], [cx, Y2]] : [[X1, cy], [X2, cy]], white, w);
         const cr = Math.min(X2 - X1, Y2 - Y1) * 0.16;
-        line(Array.from({ length: 33 }, (_, i) => [cx + cr * Math.cos((i / 32) * Math.PI * 2), cy + cr * Math.sin((i / 32) * Math.PI * 2)]), white, w);
-        const pd = (horiz ? X2 - X1 : Y2 - Y1) * 0.16, pw = (horiz ? Y2 - Y1 : X2 - X1) * 0.55;   // กรอบเขตโทษ
+        line(Array.from({ length: 29 }, (_, i) => [cx + cr * Math.cos((i / 28) * Math.PI * 2), cy + cr * Math.sin((i / 28) * Math.PI * 2)]), white, w);
+        const pd = (horiz ? X2 - X1 : Y2 - Y1) * 0.18, pw = (horiz ? Y2 - Y1 : X2 - X1) * 0.42;
         if (horiz) for (const [x0, dir] of [[X1, 1], [X2, -1]]) line([[x0, cy - pw / 2], [x0 + dir * pd, cy - pw / 2], [x0 + dir * pd, cy + pw / 2], [x0, cy + pw / 2]], white, w);
         else for (const [y0, dir] of [[Y1, 1], [Y2, -1]]) line([[cx - pw / 2, y0], [cx - pw / 2, y0 + dir * pd], [cx + pw / 2, y0 + dir * pd], [cx + pw / 2, y0]], white, w);
       }
@@ -799,22 +882,24 @@ export class IsoMap {
 
   _buildCampus(f) {
     const items = [];
+    const anime = this.opts.enhancedCampus !== false;
     for (const r of this.doc.rooms.filter((x) => x.floor_id === f.id && x.kind === 'building')) {
       const b = bbox(r.polygon);
       if (r.decor === 'pond' || r.decor === 'roundabout') {
+        r._roofH = 0.2;
         continue;
       }
-      if (r.decor === 'sign') {                           // ป้ายชื่อโรงพยาบาล: เสา 2 ต้น + แผ่นป้าย
+      if (r.decor === 'sign') {                           // ป้ายชื่อโรงพยาบาล + แปลงดอกไม้ด้านหน้า
         const horiz = b.x2 - b.x1 >= b.y2 - b.y1;
-        const mid = horiz ? (b.y1 + b.y2) / 2 : (b.x1 + b.x2) / 2, t = 0.35;
+        const mid = horiz ? (b.y1 + b.y2) / 2 : (b.x1 + b.x2) / 2, t = 0.4;
         const L = horiz ? [b.x1, b.x2] : [b.y1, b.y2];
         const rect = (u1, u2, v1, v2) => (horiz ? this._rect(u1, v1, u2 - u1, v2 - v1) : this._rect(v1, u1, v2 - v1, u2 - u1));
-        for (const u of [L[0] + (L[1] - L[0]) * 0.18, L[1] - (L[1] - L[0]) * 0.18]) {
-          const poly = rect(u - 0.25, u + 0.25, mid - 0.25, mid + 0.25), c = centroid(poly);
-          items.push({ type: 'prism', poly, z0: 0, z1: 1.4, color: '#9aa5a8', top: '#b8c1c4', cx: c[0], cy: c[1] });
-        }
-        const poly = rect(L[0], L[1], mid - t, mid + t), c = centroid(poly);
-        items.push({ type: 'sign', poly, horiz, mid, t, L, z0: 1.4, z1: 4.4, text: r.short_name || r.name, cx: c[0], cy: c[1] + 0.01 });
+        const basePoly = this._rect(b.x1 + 0.2, b.y1 + 0.2, Math.max(1, b.x2 - b.x1 - 0.4), Math.max(1, b.y2 - b.y1 - 0.4));
+        const bc = centroid(basePoly);
+        items.push({ type: 'prism', poly: basePoly, z0: 0, z1: 0.45, color: '#f4f0e6', top: '#fffaf0', cx: bc[0], cy: bc[1] - 0.02 });
+        const poly = rect(L[0] + 0.4, L[1] - 0.4, mid - t, mid + t), c = centroid(poly);
+        items.push({ type: 'sign', poly, horiz, mid, t, L: [L[0] + 0.4, L[1] - 0.4], z0: 0.45, z1: 3.3, text: r.short_name || r.name, cx: c[0], cy: c[1] + 0.01 });
+        r._roofH = 3.3;
         continue;
       }
       if (r.decor === 'carport') {
@@ -822,103 +907,187 @@ export class IsoMap {
         const L1 = horiz ? b.x1 : b.y1, L2 = horiz ? b.x2 : b.y2, D1 = horiz ? b.y1 : b.x1, D2 = horiz ? b.y2 : b.x2;
         const pt = (l, d) => (horiz ? [l, d] : [d, l]);
         const rect = (l1, l2, d1, d2) => { const a = pt(l1, d1), c = pt(l2, d2); return this._rect(Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.abs(c[0] - a[0]), Math.abs(c[1] - a[1])); };
-        const COLORS = ['#e8edf0', '#c0392b', '#2c3e50', '#95a5a6', '#2e86de', '#f5f6fa', '#7f8c8d'];
         const rnd = rand(hash(r.id));
         const n = Math.floor((L2 - L1 - 1) / 2.7);
-        for (let i = 0; i < n; i++) {                       // รถจอดเรียงแถวเดียวใต้หลังคา
+        for (let i = 0; i < n; i++) {
           if (rnd() > 0.7) continue;
-          const l = L1 + 1 + i * 2.7 + 1.35, d = (D1 + D2) / 2, col = COLORS[Math.floor(rnd() * COLORS.length)];
+          const l = L1 + 1 + i * 2.7 + 1.35, d = (D1 + D2) / 2, col = CAR_PASTELS[Math.floor(rnd() * CAR_PASTELS.length)];
           const poly = rect(l - 0.9, l + 0.9, d - 2.1, d + 2.1), cab = rect(l - 0.8, l + 0.8, d - 1.0, d + 1.1), c = centroid(poly);
-          items.push({ type: 'prism', poly, z0: 0, z1: 0.75, color: col, top: col, cx: c[0], cy: c[1] });
-          items.push({ type: 'prism', poly: cab, z0: 0.75, z1: 1.35, color: '#5d7480', top: col, cx: c[0], cy: c[1] + 0.01 });
+          items.push({ type: 'prism', poly, z0: 0, z1: 0.75, color: col, top: mixHex(col, '#ffffff', 0.25), cx: c[0], cy: c[1], isCar: true });
+          items.push({ type: 'prism', poly: cab, z0: 0.75, z1: 1.35, color: '#dfe8ff', top: mixHex(col, '#ffffff', 0.4), cx: c[0], cy: c[1] + 0.01, isCar: true });
         }
-        for (let l = L1 + 0.3; l <= L2 - 0.3; l += Math.max(5, (L2 - L1 - 0.6) / Math.round((L2 - L1) / 7))) {  // เสาเหล็ก
+        for (let l = L1 + 0.3; l <= L2 - 0.3; l += Math.max(5, (L2 - L1 - 0.6) / Math.round((L2 - L1) / 7))) {
           for (const d of [D1 + 0.4, D2 - 0.4]) {
             const poly = rect(l - 0.15, l + 0.15, d - 0.15, d + 0.15), c = centroid(poly);
-            items.push({ type: 'prism', poly, z0: 0, z1: 2.8, color: '#7d8a90', top: '#9aa5a8', cx: c[0], cy: c[1] });
+            items.push({ type: 'prism', poly, z0: 0, z1: 2.8, color: '#a5b4fc', top: '#e0e7ff', cx: c[0], cy: c[1] });
           }
         }
-        const segN = Math.max(1, Math.ceil((L2 - L1) / 12));  // หลังคาแบ่งช่วง ให้เรียงความลึกถูกต้อง
+        const segN = Math.max(1, Math.ceil((L2 - L1) / 12));
         for (let i = 0; i < segN; i++) {
           const poly = rect(L1 + ((L2 - L1) * i) / segN, L1 + ((L2 - L1) * (i + 1)) / segN, D1, D2), c = centroid(poly);
-          items.push({ type: 'prism', poly, z0: 2.8, z1: 3.05, color: '#9fb0b8', top: i % 2 ? '#dfe6ea' : '#d7e0e5', cx: c[0], cy: c[1] + 0.5 });
+          items.push({ type: 'prism', poly, z0: 2.8, z1: 3.05, color: '#c4b5fd', top: i % 2 ? '#ede9fe' : '#e0e7ff', cx: c[0], cy: c[1] + 0.5 });
         }
+        r._roofH = 3.1;
         continue;
       }
       if (r.decor === 'parking' || r.decor === 'field') {
+        r._roofH = 0.2;
         if (r.decor === 'parking') {
-          const COLORS = ['#e8edf0', '#c0392b', '#2c3e50', '#95a5a6', '#2e86de', '#f5f6fa', '#7f8c8d', '#d35400'];
           const rnd = rand(hash(r.id));
           for (const s of parkingStalls(b)) {
-            if (!s.car || rnd() > 0.5) continue;
-            const c = s.car, col = COLORS[Math.floor(rnd() * COLORS.length)];
+            if (!s.car || rnd() > 0.48) continue;
+            const c = s.car, col = anime ? CAR_PASTELS[Math.floor(rnd() * CAR_PASTELS.length)] : '#e8edf0';
             const [cx, cy] = s.horiz ? [c.l, c.d] : [c.d, c.l];
-            const poly = s.horiz ? this._rect(cx - 0.9, cy - 2.1, 1.8, 4.2) : this._rect(cx - 2.1, cy - 0.9, 4.2, 1.8);
-            const cabin = s.horiz ? this._rect(cx - 0.8, cy - 1.1, 1.6, 2.0) : this._rect(cx - 1.1, cy - 0.8, 2.0, 1.6);
-            items.push({ type: 'prism', poly, z0: 0, z1: 0.75, color: col, top: col, cx, cy });
-            items.push({ type: 'prism', poly: cabin, z0: 0.75, z1: 1.35, color: '#5d7480', top: col, cx, cy: cy + 0.01 });
+            const poly = s.horiz ? this._rect(cx - 0.9, cy - 2.0, 1.8, 4.0) : this._rect(cx - 2.0, cy - 0.9, 4.0, 1.8);
+            const cabin = s.horiz ? this._rect(cx - 0.8, cy - 1.0, 1.6, 1.9) : this._rect(cx - 1.0, cy - 0.8, 1.9, 1.6);
+            items.push({ type: 'prism', poly, z0: 0.05, z1: 0.8, color: col, top: mixHex(col, '#ffffff', 0.25), cx, cy, isCar: true });
+            items.push({ type: 'prism', poly: cabin, z0: 0.8, z1: 1.38, color: '#dfe8ff', top: mixHex(col, '#ffffff', 0.4), cx, cy: cy + 0.01, isCar: true });
           }
-        } else {                                            // ประตูฟุตบอล 2 ข้าง
+          if (anime) items.push({ type: 'parkingSign', x: b.x2 - 1.2, y: b.y2 - 1.2, cx: b.x2 - 1.2, cy: b.y2 - 1.2 });
+        } else {
+          // แป้นบาส 2 ฝั่งบนลานกีฬา
           const horiz = b.x2 - b.x1 >= b.y2 - b.y1, cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2;
           for (const end of [0, 1]) {
-            const poly = horiz ? this._rect(end ? b.x2 - 1.6 : b.x1 + 1.0, cy - 3.6, 0.6, 7.2) : this._rect(cx - 3.6, end ? b.y2 - 1.6 : b.y1 + 1.0, 7.2, 0.6);
-            const c = centroid(poly);
-            items.push({ type: 'prism', poly, z0: 0, z1: 2.4, color: '#f4f6f7', top: '#ffffff', cx: c[0], cy: c[1] });
+            const hx = horiz ? (end ? b.x2 - 1.6 : b.x1 + 1.6) : cx;
+            const hy = horiz ? cy : (end ? b.y2 - 1.6 : b.y1 + 1.6);
+            const post = this._rect(hx - 0.15, hy - 0.15, 0.3, 0.3);
+            items.push({ type: 'prism', poly: post, z0: 0, z1: 3.1, color: '#94a3b8', top: '#e2e8f0', cx: hx, cy: hy });
+            const board = horiz ? this._rect(hx - 0.1, hy - 1.0, 0.2, 2.0) : this._rect(hx - 1.0, hy - 0.1, 2.0, 0.2);
+            items.push({ type: 'prism', poly: board, z0: 2.3, z1: 3.3, color: '#ffffff', top: '#f97316', cx: hx, cy: hy + 0.01 });
           }
         }
         continue;
       }
-      if (r.decor === 'buddha') {                         // พระพุทธรูป: ฐานหินอ่อน + ฐานทอง + องค์พระสีทอง
+      if (r.decor === 'buddha') {
         const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2, half = Math.min(b.x2 - b.x1, b.y2 - b.y1) / 2;
         const sq = (h) => this._rect(cx - h, cy - h, 2 * h, 2 * h);
-        items.push({ type: 'prism', poly: sq(half * 0.9), z0: 0, z1: 0.45, color: '#e9ecef', top: '#f8f9fa', cx, cy: cy - 0.02 });
-        items.push({ type: 'prism', poly: sq(half * 0.6), z0: 0.45, z1: 1.6, color: '#c9971c', top: '#e8b93a', cx, cy: cy - 0.01 });
-        items.push({ type: 'buddha', poly: sq(half * 0.6), x: cx, y: cy, z: 1.6, cx, cy });
+        items.push({ type: 'prism', poly: sq(half * 0.9), z0: 0, z1: 0.45, color: '#f4f0e6', top: '#fffaf0', cx, cy: cy - 0.02 });
+        items.push({ type: 'prism', poly: sq(half * 0.6), z0: 0.45, z1: 1.5, color: '#e9c46a', top: '#f6dc8c', cx, cy: cy - 0.01 });
+        items.push({ type: 'buddha', poly: sq(half * 0.6), x: cx, y: cy, z: 1.5, cx, cy });
+        r._roofH = 4.5;
         continue;
       }
-      if (r.decor === 'flag') {                           // เสาธง: ลานวงกลม + เสา + ธงชาติโบกสะบัด
+      if (r.decor === 'flag') {
         const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2, rad = Math.min(b.x2 - b.x1, b.y2 - b.y1) / 2;
         const circle = (rr) => Array.from({ length: 28 }, (_, i) => [cx + rr * Math.cos((i / 28) * Math.PI * 2), cy + rr * Math.sin((i / 28) * Math.PI * 2)]);
-        items.push({ type: 'prism', poly: circle(rad * 0.95), z0: 0, z1: 0.18, color: '#d5dadd', top: '#f4f6f7', cx, cy: cy - 0.03 });
-        items.push({ type: 'prism', poly: circle(rad * 0.35), z0: 0.18, z1: 0.5, color: '#b9c2c6', top: '#e3e8ea', cx, cy: cy - 0.02 });
-        items.push({ type: 'flag', poly: circle(0.3), x: cx, y: cy, z: 0.5, cx, cy });
+        items.push({ type: 'prism', poly: circle(rad * 0.95), z0: 0, z1: 0.25, color: '#f4f0e6', top: '#fffaf0', cx, cy: cy - 0.03 });
+        items.push({ type: 'prism', poly: circle(rad * 0.42), z0: 0.25, z1: 0.6, color: '#e2e8f0', top: '#ffffff', cx, cy: cy - 0.02 });
+        items.push({ type: 'flag', poly: circle(0.3), x: cx, y: cy, z: 0.6, cx, cy });
+        r._roofH = 11.5;
         (this._animFloors ||= new Set()).add(f.id);
         continue;
       }
-      const h = r.link_floor ? 6 : 4;                    // ตึกที่มีแผนที่ภายในสูงกว่าเล็กน้อย
+
+      // ความสูงและจำนวนชั้น: อ่านจาก r.height / r.levels ที่ตั้งไว้ใน Builder ก่อนเสมอ
+      let h = Number(r.height) > 0 ? Number(r.height) : (r.link_floor ? 6 : 4);
+      let levels = Number(r.levels) > 0 ? Math.max(1, Math.round(Number(r.levels))) : 0;
+      if (!Number(r.height)) {
+        const id = String(r.id || '');
+        if (id === 'c_ari') { h = 15.0; levels = levels || 7; }
+        else if (id === 'c_flat6') { h = 8.5; levels = levels || 4; }
+        else if (id === 'c_dial' || id === 'c_ipdf') { h = 6.5; levels = levels || 3; }
+        else if (id === 'c_old' || id === 'c_fitness') { h = 5.2; levels = levels || 2; }
+        else if (/^c_b_/.test(id) || id === 'c_laundry' || id === 'c_sew') { h = 3.4; levels = levels || 1; }
+        else if (id === 'c_wc2' || id === 'c_o2') { h = 2.2; levels = levels || 1; }
+      }
+      if (!levels) levels = Math.max(1, Math.round(h / 2.6));
+      if (!anime) { h = Math.min(h, r.link_floor ? 6.5 : 4.2); levels = 1; }
+
+      r._roofH = h;
       const poly = (r.polygon && r.polygon.length >= 3) ? r.polygon : this._rect(b.x1, b.y1, b.x2 - b.x1, b.y2 - b.y1);
       const c = centroid(poly);
-      items.push({ type: 'prism', poly, z0: 0, z1: h, color: '#f4f6f6', top: r.color || '#cfd8dc', cx: c[0], cy: c[1], roomId: r.id });
+      const rawCol = isHex6(r.color) ? r.color : '#a5b4fc';
+      const wallCol = anime ? pastelHex(rawCol) : '#f4f6f6';
+      const roofCol = anime ? mixHex(wallCol, '#ffffff', 0.22) : rawCol;
+      items.push({ type: 'prism', poly, z0: 0, z1: h, color: wallCol, top: roofCol, cx: c[0], cy: c[1], roomId: r.id, levels, isBuilding: true });
     }
-    // ต้นไม้บนพื้นที่นอกภาพผัง (เว้นถนน ลานจอดรถ สนาม)
-    const img = this.images[f.plan_image];
-    const IH = !f.plan_image ? 0 : img?.naturalWidth ? (f.width * img.naturalHeight) / img.naturalWidth : f.width * 0.6825;
+
+    // ต้นไม้ 2.5D Anime (ต้นไม้เขียว, ชมพูพันธุ์ทิพย์, ราชพฤกษ์ + ต้นมะพร้าวริมถนนหลัก) + ดอกไม้ + เมฆ
     const nodes = new Map(this.doc.nodes.filter((n) => n.floor_id === f.id).map((n) => [n.id, n]));
-    const segs = this.doc.edges.map((e) => [nodes.get(e.node_a), nodes.get(e.node_b), e.kind === 'road' ? 11 : 6])
+    const segs = this.doc.edges
+      .map((e) => [nodes.get(e.node_a), nodes.get(e.node_b), e.kind === 'road' ? 9.5 : 5.2, e.kind])
       .filter(([a, b]) => a && b);
-    const boxes = this.doc.rooms.filter((r) => r.floor_id === f.id).map((r) => bbox(r.polygon));
-    const clear = (x, y) => segs.every(([a, b, w]) => segDist(x, y, a, b) > w)
-      && boxes.every((q) => x < q.x1 - 3 || x > q.x2 + 3 || y < q.y1 - 3 || y > q.y2 + 3);
-    const rt = rand(hash(f.id + 'trees'));
-    for (let i = 0, n = IH ? 260 : 700; i < n && IH < f.height - 4; i++) {
-      const x = 2 + rt() * (f.width - 4), y = IH + 3 + rt() * (f.height - IH - 5);
-      if (clear(x, y)) items.push({ type: 'tree', x, y, s: 0.8 + rt() * 0.6, cx: x, cy: y });
+    const campusRooms = this.doc.rooms.filter((r) => r.floor_id === f.id && r.polygon?.length >= 3);
+    const roomBoxes = campusRooms.map((r) => ({ poly: r.polygon, b: bbox(r.polygon) }));
+    const clear = (x, y, pad = 2.8) => {
+      if (x < 5 || y < 5 || x > f.width - 5 || y > f.height - 5) return false;
+      for (const [a, b, w] of segs) if (segDist(x, y, a, b) < w + pad * 0.6) return false;
+      for (const rb of roomBoxes) {
+        if (x < rb.b.x1 - pad || x > rb.b.x2 + pad || y < rb.b.y1 - pad || y > rb.b.y2 + pad) continue;
+        if (pointInPoly(x, y, rb.poly) || pointInPoly(x + pad, y, rb.poly) || pointInPoly(x - pad, y, rb.poly) ||
+            pointInPoly(x, y + pad, rb.poly) || pointInPoly(x, y - pad, rb.poly)) return false;
+      }
+      return true;
+    };
+
+    const rt = rand(20251012);
+    const weightSum = TREE_KINDS.reduce((s, k) => s + k.weight, 0);
+    // 1) ต้นมะพร้าวและชมพูพันธุ์ทิพย์เรียงริมถนนหลัก (road)
+    let avenue = 0;
+    for (const [a, b, , kind] of segs) {
+      if (kind !== 'road') continue;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 16) continue; // ข้ามเส้นสั้นในวงเวียน
+      const dx = (b.x - a.x) / len, dy = (b.y - a.y) / len, side = 10.2;
+      for (let u = 7; u < len - 7; u += 13) {
+        for (const dir of [-1, 1]) {
+          const x = a.x + dx * u - dy * side * dir, y = a.y + dy * u + dx * side * dir;
+          if (avenue >= 75 || !clear(x, y, 1.8)) continue;
+          const tk = (avenue++ % 3) ? TREE_KINDS[3] : TREE_KINDS[1];
+          items.push({
+            type: 'tree', x, y, cx: x, cy: y,
+            h: tk.palm ? 4.2 + rt() * 1.1 : 2.6 + rt() * 0.8,
+            r: tk.palm ? 1.9 : 1.7 + rt() * 0.45,
+            kind: tk, seed: rt() * 100, s: 0.95 + rt() * 0.35,
+          });
+        }
+      }
     }
+    // 2) ต้นไม้กระจายทั่วพื้นที่สีเขียวของมหาวิทยาลัย/รพ.
+    let treeCount = 0;
+    for (let gy = 8; gy < f.height - 6 && treeCount < 135; gy += 16) {
+      for (let gx = 8; gx < f.width - 6 && treeCount < 135; gx += 16) {
+        const x = gx + (rt() - 0.5) * 9, y = gy + (rt() - 0.5) * 9;
+        if (rt() < 0.28 || !clear(x, y, 3.2)) continue;
+        let roll = rt() * weightSum, tk = TREE_KINDS[0];
+        for (const k of TREE_KINDS) { roll -= k.weight; if (roll <= 0) { tk = k; break; } }
+        items.push({
+          type: 'tree', x, y, cx: x, cy: y,
+          h: 2.3 + rt() * 1.3, r: 1.55 + rt() * 0.75,
+          kind: tk, seed: rt() * 100, s: 0.85 + rt() * 0.45,
+        });
+        treeCount++;
+      }
+    }
+    // 3) ดอกไม้ & กอหญ้า + ก้อนเมฆ
+    const flowers = [];
+    for (let i = 0; i < 900 && flowers.length < 320; i++) {
+      const fx = 5 + rt() * (f.width - 10), fy = 5 + rt() * (f.height - 10);
+      if (!clear(fx, fy, 1.0)) continue;
+      flowers.push({ x: fx, y: fy, color: FLOWER_COLORS[Math.floor(rt() * FLOWER_COLORS.length)], tuft: rt() < 0.55 });
+    }
+    const clouds = Array.from({ length: 6 }, () => ({
+      x: rt() * f.width, y: rt() * f.height,
+      size: 7 + rt() * 6, speed: 1.4 + rt() * 1.5,
+      puffs: 4 + Math.floor(rt() * 3), seed: rt() * 10,
+    }));
+    this._campusDecor = { flowers, clouds, w: f.width, h: f.height };
+    this._petals ||= [];
+
     this.static[f.id] = items;
-    (this.shadows ||= {})[f.id] = items.filter((it) => it.poly).map((it) => ({ poly: it.poly, h: it.z1 }));
+    (this.shadows ||= {})[f.id] = items.filter((it) => it.poly && it.z1 >= 0.8).map((it) => ({ poly: it.poly, h: it.z1, isCar: !!it.isCar }));
   }
 
-  // วงเวียนและบ่อน้ำโปร่งแสงบนแผนที่ภาพรวม (ดึงพิกัดจาก room ที่มี decor='pond' หรือ 'roundabout')
+  // วงเวียนและสระน้ำสไตล์ 2.5D Anime (ขอบหินอ่อน + แปลงหญ้าดอกไม้ + ผิวน้ำสะท้อนแสง)
   _drawCampusPondAndRoundabout(ctx, f) {
-    const circle = (cx, cy, r, n = 36) => Array.from({ length: n }, (_, i) => [
+    const isDark = this._theme === 'dark';
+    const circle = (cx, cy, r, n = 40) => Array.from({ length: n }, (_, i) => [
       cx + r * Math.cos((i / n) * Math.PI * 2),
       cy + r * Math.sin((i / n) * Math.PI * 2)
     ]);
-    const fill = (pts, color) => { this._polyPath(ctx, pts, 0); ctx.fillStyle = color; ctx.fill(); };
-    const stroke = (pts, color, w) => {
-      ctx.beginPath();
-      pts.forEach((q, i) => { const [sx, sy] = this.project(q[0], q[1], 0); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
-      ctx.closePath();
+    const fill = (pts, color, z = 0.06) => { this._polyPath(ctx, pts, z); ctx.fillStyle = color; ctx.fill(); };
+    const stroke = (pts, color, w, z = 0.06) => {
+      this._polyPath(ctx, pts, z);
       ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
     };
 
@@ -928,12 +1097,33 @@ export class IsoMap {
       const b = bbox(r.polygon);
       const rad = Math.min(b.x2 - b.x1, b.y2 - b.y1) / 2;
       const isPond = r.decor === 'pond';
-      const radInner = rad * (isPond ? 0.7 : 0.65);
 
-      fill(circle(cx, cy, rad), 'rgba(56, 189, 248, 0.28)');
-      fill(circle(cx, cy, radInner), isPond ? 'rgba(74, 222, 128, 0.38)' : 'rgba(74, 222, 128, 0.45)');
-      stroke(circle(cx, cy, rad), 'rgba(56, 189, 248, 0.8)', 1.5);
-      stroke(circle(cx, cy, radInner), 'rgba(34, 197, 94, 0.8)', 1.2);
+      // ขอบคันหินรอบวงเวียน + สวนหญ้า
+      fill(circle(cx, cy, rad), isDark ? '#475569' : '#fffaf0', 0.08);
+      stroke(circle(cx, cy, rad), INK, 1.4, 0.08);
+      fill(circle(cx, cy, rad * 0.90), isDark ? '#285e4b' : '#8fd682', 0.12);
+
+      if (isPond) {
+        // สระน้ำสีฟ้าพาสเทลสดใส + เงาสะท้อนน้ำ
+        fill(circle(cx, cy, rad * 0.74), isDark ? '#0369a1' : '#7dd3fc', 0.14);
+        fill(circle(cx - rad * 0.06, cy - rad * 0.06, rad * 0.56), isDark ? '#0284c7' : '#bae6fd', 0.15);
+        stroke(circle(cx, cy, rad * 0.74), isDark ? '#38bdf8' : '#ffffff', 1.5, 0.15);
+      } else {
+        // พุ่มไม้/ดอกไม้กลางวงเวียนเล็ก
+        fill(circle(cx, cy, rad * 0.55), isDark ? '#3f6212' : '#bef264', 0.16);
+      }
+
+      // ดอกไม้รอบขอบวงเวียน
+      if (this.scale >= 1.1) {
+        const cnt = Math.max(8, Math.round(rad * 1.1));
+        for (let i = 0; i < cnt; i++) {
+          const ang = (i / cnt) * Math.PI * 2;
+          const fr = rad * 0.82;
+          const [fx, fy] = this.project(cx + Math.cos(ang) * fr, cy + Math.sin(ang) * fr, 0.18);
+          ctx.fillStyle = i % 2 ? '#f9a8cf' : '#ffffff';
+          ctx.beginPath(); ctx.arc(fx, fy, Math.max(1.2, this.scale * 0.25), 0, Math.PI * 2); ctx.fill();
+        }
+      }
     }
   }
 
@@ -1347,25 +1537,33 @@ export class IsoMap {
     if (this.route) this._drawRoute(ctx, now);
 
     // วัตถุ 3 มิติ เรียงตามความลึก
+    const showTraffic = this.opts.traffic !== false;
     const draw = [];
-    for (const it of this.static[f.id] || []) draw.push({ d: this.depth(it.cx, it.cy), it });
+    for (const it of this.static[f.id] || []) {
+      if (!showTraffic && it.type === 'staff') continue;
+      draw.push({ d: this.depth(it.cx, it.cy) + (it.type === 'parkingSign' ? 2 : 0), it });
+    }
     const hits = [];
     for (const p of this.persons.values()) {
       if (p.floor !== f.id) continue;
       draw.push({ d: this.depth(p.x, p.y) + 0.3, it: { type: 'person', p } });
     }
-    if (f.style === 'campus' && this.traffic?.f === f) {
+    if (f.style === 'campus' && showTraffic && this.traffic?.f === f) {
       for (const c of this.traffic.cars) { const q = this.traffic.pose(c); draw.push({ d: this.depth(q.x, q.y) + 0.2, it: { type: 'car', p: q, c } }); }
     }
-    for (const c of this.crowd) if (c.floor === f.id) draw.push({ d: this.depth(c.x, c.y) + 0.3, it: { type: 'crowd', c } });
+    if (showTraffic) {
+      for (const c of this.crowd) if (c.floor === f.id) draw.push({ d: this.depth(c.x, c.y) + 0.3, it: { type: 'crowd', c } });
+    }
     draw.sort((a, b) => a.d - b.d);
     const campusDots = [];
     const moods = [];
     for (const { it } of draw) {
       if (it.type === 'prism') {
-        this._prism(ctx, it.poly, it.z0, it.z1, it.color, it.top, false);
+        const isHi = Boolean(it.roomId && (it.roomId === this.highlightRoom || it.roomId === this.hoverRoom));
+        this._prism(ctx, it.poly, it.z0, it.z1, it.color, it.top, isHi, it);
       }
       else if (it.type === 'sign') this._sign(ctx, it);
+      else if (it.type === 'parkingSign') this._parkingSign(ctx, it);
       else if (it.type === 'car') this._car(ctx, it.p, it.c);
       else if (it.type === 'buddha') this._buddha(ctx, it);
       else if (it.type === 'flag') this._flag(ctx, it, now);
@@ -1416,14 +1614,14 @@ export class IsoMap {
     }
     this._hits = hits;
 
-    // ไฮไลต์กรอบอาคาร/ห้องที่ชี้เมาส์ (สีฟ้า) บนวัตถุ 3 มิติ
+    // ไฮไลต์กรอบอาคาร/ห้องที่ชี้เมาส์บนวัตถุ 3 มิติ
     if (this.highlightRoom || this.hoverRoom) {
       const targetId = this.highlightRoom || this.hoverRoom;
       const r = rooms.find((x) => x.id === targetId);
       if (r && r.kind !== 'corridor') {
         const isDark = this._theme === 'dark';
-        const strokeColor = isDark ? '#38bdf8' : '#0284c7';
-        const hz = r.kind === 'building' ? (r.link_floor ? 6 : 4) : 0.02;
+        const strokeColor = isDark ? '#38bdf8' : '#d1428c';
+        const hz = r.kind === 'building' ? (r._roofH ?? (r.link_floor ? 6 : 4)) * this.zMul : 0.02;
         ctx.save();
         ctx.strokeStyle = strokeColor;
         ctx.lineWidth = 3;
@@ -1431,6 +1629,11 @@ export class IsoMap {
         ctx.stroke();
         ctx.restore();
       }
+    }
+
+    // เอฟเฟกต์บรรยากาศ 2.5D Anime บนหน้าภาพรวม (เมฆปุยฝ้าย กลีบดอกไม้ปลิว / หิ่งห้อยตอนกลางคืน)
+    if (f.style === 'campus' && this.opts.enhancedCampus !== false && this._campusDecor) {
+      this._drawCampusAmbientOver(ctx, now);
     }
 
     // ป้ายชื่อห้อง (ค่อย ๆ ปรากฏตามการซูมและแอนิเมชันอาคาร)
@@ -1451,11 +1654,92 @@ export class IsoMap {
     if (this.route && this.route.dest && this.route.dest[0] === f.id) this._pin(ctx, this.route.dest[1], this.route.dest[2], now);
   }
 
+  _drawCampusAmbientOver(ctx, now) {
+    const d = this._campusDecor;
+    const isDark = this._theme === 'dark';
+    const t = now / 1000;
+    const S = this.scale;
+    const w = this.w || this.canvas.width / (this.dpr || 1);
+    const h = this.h || this.canvas.height / (this.dpr || 1);
+
+    // หิ่งห้อยเรืองแสงรอบต้นไม้ตอนกลางคืน
+    if (isDark) {
+      const trees = (this.static[this.floorId] || []).filter((x) => x.type === 'tree');
+      ctx.save();
+      for (let i = 0; i < trees.length && i < 60; i += 2) {
+        const tr = trees[i];
+        const fx = tr.x + Math.sin(t * 0.7 + (tr.seed || i)) * 2.5;
+        const fy = tr.y + Math.cos(t * 0.9 + (tr.seed || i) * 1.3) * 2.5;
+        const [px, py] = this.project(fx, fy, 1.2 + Math.sin(t * 1.2 + i) * 0.6);
+        const glow = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2.4 + i * 2.1));
+        ctx.fillStyle = `rgba(253, 246, 160, ${(0.2 * glow).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(254, 249, 195, ${glow.toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(px, py, 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // ก้อนเมฆลอยช้า ๆ เหนือพื้นที่ (จางหายอัตโนมัติเมื่อซูมเข้าใกล้ตึก)
+    const fade = Math.max(0, Math.min(1, (4.2 - S) / 1.8));
+    if (fade > 0.02 && d.clouds) {
+      ctx.save();
+      ctx.globalAlpha = (isDark ? 0.25 : 0.58) * fade;
+      for (const cl of d.clouds) {
+        const cx = (cl.x + t * cl.speed) % (d.w + 60) - 30;
+        const cy = (cl.y + t * cl.speed * 0.35) % (d.h + 60) - 30;
+        const cp = this.project(cx, cy, 24);
+        const R = cl.size * S * 0.52;
+        const puffs = [];
+        for (let k = 0; k < cl.puffs; k++) {
+          const u = k / (cl.puffs - 1) - 0.5;
+          puffs.push([cp[0] + u * R * 2.5, cp[1] - Math.cos(u * Math.PI) * R * 0.45, R * (0.55 + 0.4 * Math.cos(u * Math.PI))]);
+        }
+        ctx.beginPath();
+        puffs.forEach((q) => { ctx.moveTo(q[0] + q[2], q[1] + q[2] * 0.24); ctx.arc(q[0], q[1] + q[2] * 0.24, q[2], 0, Math.PI * 2); });
+        ctx.fillStyle = isDark ? '#3b3466' : '#dcd3f7';
+        ctx.fill();
+        ctx.beginPath();
+        puffs.forEach((q) => { ctx.moveTo(q[0] + q[2] * 0.92, q[1]); ctx.arc(q[0], q[1], q[2] * 0.92, 0, Math.PI * 2); });
+        ctx.fillStyle = isDark ? '#4c4580' : '#ffffff';
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // กลีบดอกไม้สีชมพูพาสเทลปลิวตามลมในเวลากลางวัน
+    if (!isDark && this.opts.traffic !== false) {
+      const petals = (this._petals ||= []);
+      const want = Math.min(22, Math.max(8, Math.round(w / 60)));
+      while (petals.length < want) {
+        petals.push({
+          x: Math.random() * w, y: Math.random() * h,
+          vx: 15 + Math.random() * 18, vy: 14 + Math.random() * 16,
+          seed: Math.random() * 6, size: 2.0 + Math.random() * 1.6,
+          color: PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)],
+        });
+      }
+      ctx.save();
+      for (const pt of petals) {
+        const px = (pt.x + t * pt.vx + Math.sin(t * 1.7 + pt.seed) * 14) % (w + 24) - 12;
+        const py = (pt.y + t * pt.vy) % (h + 24) - 12;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(t * 1.8 + pt.seed);
+        ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.sin(t * 2.8 + pt.seed)));
+        ctx.fillStyle = pt.color;
+        ctx.beginPath(); ctx.ellipse(0, 0, pt.size, pt.size * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
+
   // ------------------------------------------------------------------ ชั้นพื้น (แคช)
   _floorLayer(f, rooms) {
     const key = [f.id, this.angle.toFixed(4), this.scale.toFixed(3), this.pan[0].toFixed(1), this.pan[1].toFixed(1),
       this.canvas.width, this.canvas.height, this.zMul.toFixed(3), this._countsVer, this.showPlan,
-      this._theme, this.images[f.plan_image]?.complete].join('|');
+      this._theme, this.opts.enhancedCampus, this.opts.traffic !== false, this.images[f.plan_image]?.complete].join('|');
     if (this._layerKey === key && this._layer) return this._layer;
     this._layerKey = key;
     const c = (this._layer ||= document.createElement('canvas'));
@@ -1467,9 +1751,16 @@ export class IsoMap {
     const W = f.width, H = f.height;
     const campusImg = f.style === 'campus' && this.images[f.plan_image];
     if (f.style === 'campus') {
-      // พื้นหญ้าทั้งพื้นที่ (ส่วนที่อยู่นอกภาพผัง)
-      this._polyPath(ctx, [[0, 0], [W, 0], [W, H], [0, H]], 0);
-      ctx.fillStyle = '#cfe3cf'; ctx.fill();
+      const isDark = this._theme === 'dark';
+      const anime = this.opts.enhancedCampus !== false;
+      // แผ่นเกาะพื้นหญ้า 3 มิติพร้อมขอบดินเหมือนโมเดลจำลอง (2.5D Anime Island Slab)
+      const slabPoly = [[0, 0], [W, 0], [W, H], [0, H]];
+      this._prism(
+        ctx, slabPoly, -4.2, 0,
+        isDark ? '#3b2e4a' : (anime ? '#c0916a' : '#8fb08a'),
+        isDark ? '#1c2b3a' : (anime ? '#c3e8ad' : '#cfe3cf'),
+        false, { isIsland: true }
+      );
       if (campusImg?.complete && campusImg.naturalWidth) {
         const IH = Math.min(H, (W * campusImg.height) / campusImg.width);   // ภาพผังคงสัดส่วน วางชิดบน
         const o = this.project(0, 0), ex = this.project(W, 0), ey = this.project(0, IH);
@@ -1493,7 +1784,7 @@ export class IsoMap {
         convexHull(pts).forEach((q, i) => { const [sx, sy] = this.project(q[0], q[1], 0); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
         ctx.closePath();
       }
-      ctx.fillStyle = 'rgba(20,40,40,0.18)';
+      ctx.fillStyle = this._theme === 'dark' ? 'rgba(0,0,0,0.45)' : 'rgba(59, 42, 102, 0.16)';
       ctx.fill('nonzero');
       return c;
     }
@@ -1594,24 +1885,32 @@ export class IsoMap {
 
   _labels(ctx, rooms) {
     const placed = [];
+    const isCampus = this.floors?.[this.floorId]?.style === 'campus';
+    const anime = this.opts.enhancedCampus !== false;
     for (const r of rooms) {
-      if (r.kind === 'corridor' || r.decor === 'sign' || r.decor === 'quiet' || r.decor === 'pond' || r.decor === 'roundabout') continue;   // ป้ายมีชื่อบนแผ่นป้ายแล้ว / อาคารทั่วไปไม่ติดป้าย
+      const isHi = this.highlightRoom === r.id || this.hoverRoom === r.id;
+      if (r.kind === 'corridor' || r.decor === 'sign' || r.decor === 'pond' || r.decor === 'roundabout') continue;
+      if (isCampus && !isHi && (r.decor === 'quiet' || r.decor === 'parking' || r.decor === 'field' || r.decor === 'flag' || r.decor === 'buddha')) continue;
       const n = this.counts[r.id] || 0;
       const [cx, cy] = centroid(r.polygon);
-      const lz = r.decor === 'flag' ? 13 : r.decor === 'buddha' ? 5.5 : (r.decor === 'parking' || r.decor === 'field') ? 2 : r.decor === 'carport' ? 4
-        : r.kind === 'building' ? 7.5 : 2.6;
+      const roofZ = r.kind === 'building' ? (r._roofH || 6) * this.zMul : 2.6;
+      const lz = r.decor === 'flag' ? 12.5 : r.decor === 'buddha' ? 5.2 : r.kind === 'building' ? roofZ + 1.1 : 2.6;
       const [sx, sy] = this.project(cx, cy, lz);
       const name = r.short_name || r.name;
-      const showCount = this.opts.labelMode !== 'names' && (r.kind === 'waiting' || r.kind === 'counter' || (r.kind === 'building' && r.link_floor));
+      const showCount = this.opts.labelMode !== 'names' && (r.kind === 'waiting' || r.kind === 'counter' || (r.kind === 'building' && r.link_floor && n > 0));
       const ratio = n / Math.max(1, r.capacity || 20);
       const w = this._pillWidth(ctx, name + (showCount ? ` ${n} คน` : '')) + (showCount ? 12 : 0);
-      // ห้องเล็กที่อยู่ติดกัน: ขยับป้ายขึ้น/ลงหลบกันแทนการซ่อน
-      const hit = (y) => placed.some((p) => Math.abs(p[0] - sx) < (p[2] + w) / 2 + 2 && Math.abs(p[1] - y) < 27);
-      const dy = [0, -29, 29, -58, 58, -87].find((d) => !hit(sy + d));
-      if (dy === undefined) continue;
-      const ly = sy + dy;
+      const hit = (y) => placed.some((p) => Math.abs(p[0] - sx) < (p[2] + w) / 2 + 2 && Math.abs(p[1] - y) < 26);
+      const dy = [0, -28, 28, -56, 56, -84].find((d) => !hit(sy + d));
+      if (dy === undefined && !isHi) continue;
+      const ly = sy + (dy ?? 0);
       placed.push([sx, ly, w]);
-      if (dy) {
+      if (isCampus && r.kind === 'building') {
+        const [, roofY] = this.project(cx, cy, roofZ);
+        ctx.strokeStyle = isHi ? '#b02a72' : 'rgba(176, 42, 114, 0.45)';
+        ctx.lineWidth = isHi ? 1.6 : 1.1;
+        ctx.beginPath(); ctx.moveTo(sx, ly); ctx.lineTo(sx, roofY); ctx.stroke();
+      } else if (dy) {
         ctx.strokeStyle = 'rgba(31,45,51,0.3)';
         ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(sx, dy < 0 ? ly : ly - 25); ctx.lineTo(sx, sy - 6); ctx.stroke();
@@ -1620,7 +1919,7 @@ export class IsoMap {
       }
       this._pill(ctx, sx, ly, name, {
         count: showCount ? `${n} คน` : null, countColor: densityText(ratio), dot: showCount ? densityText(ratio) : null,
-        highlight: this.highlightRoom === r.id || this.hoverRoom === r.id,
+        highlight: isHi, animeCampus: isCampus && anime,
       });
     }
   }
@@ -1634,62 +1933,67 @@ export class IsoMap {
   _pill(ctx, x, y, text, o = {}) {
     if (!text) return;
     const ls = this.opts.labelScale || 1;
-    const fs = 12 * ls;
-    ctx.font = `${o.bold ? 700 : 600} ${fs}px ${FONT}`;
+    const fs = (o.animeCampus ? 11.5 : 12) * ls;
+    ctx.font = `${(o.bold || o.animeCampus) ? 700 : 600} ${fs}px ${FONT}`;
     const tw = ctx.measureText(text).width;
     let cw = 0;
     if (o.count) { ctx.font = `700 ${fs}px ${FONT}`; cw = ctx.measureText(o.count).width + 8; }
     const dotW = o.dot ? 12 : 0;
-    const w = tw + cw + dotW + 20 * ls, h = 25 * ls;
+    const w = tw + cw + dotW + (o.animeCampus ? 18 : 20) * ls, h = (o.animeCampus ? 23 : 25) * ls;
     const x0 = x - w / 2, y0 = y - h;
     const isDark = this._theme === 'dark';
+    const rad = o.animeCampus ? 8.5 : 12.5;
     ctx.save();
-    ctx.shadowColor = o.bg ? 'rgba(224,71,158,0.35)' : o.highlight ? (isDark ? 'rgba(56,189,248,0.45)' : 'rgba(2,132,199,0.35)') : 'rgba(20,50,50,0.16)';
-    ctx.shadowBlur = (o.bg || o.highlight) ? 14 : 10;
-    ctx.shadowOffsetY = 3;
+    ctx.shadowColor = o.bg ? 'rgba(224,71,158,0.35)' : o.highlight ? 'rgba(176,42,114,0.38)' : 'rgba(20,50,50,0.14)';
+    ctx.shadowBlur = (o.bg || o.highlight) ? 12 : 8;
+    ctx.shadowOffsetY = 2;
     if (o.bg) {
       const g = ctx.createLinearGradient(x0, y0, x0 + w, y0 + h);
       g.addColorStop(0, shade(o.bg, 1.12)); g.addColorStop(1, shade(o.bg, 0.88));
       ctx.fillStyle = g;
+    } else if (o.animeCampus) {
+      ctx.fillStyle = o.highlight ? '#b02a72' : (isDark ? 'rgba(24, 20, 48, 0.94)' : 'rgba(255, 255, 255, 0.96)');
     } else if (o.highlight) {
       ctx.fillStyle = isDark ? '#0b1120' : '#ffffff';
     } else ctx.fillStyle = o.dark ? 'rgba(31,45,51,0.92)' : PAL.pillBg;
-    this._roundRect(ctx, x0, y0, w, h, 12.5);
+    this._roundRect(ctx, x0, y0, w, h, rad);
     ctx.fill();
     ctx.restore();
-    if (o.highlight && !o.bg) {
+    if (o.animeCampus) {
+      ctx.strokeStyle = o.highlight ? '#f472b6' : (isDark ? 'rgba(244,114,182,0.4)' : 'rgba(176,42,114,0.35)');
+      ctx.lineWidth = 1.1;
+      this._roundRect(ctx, x0, y0, w, h, rad);
+      ctx.stroke();
+    } else if (o.highlight && !o.bg) {
       ctx.strokeStyle = isDark ? '#38bdf8' : '#0284c7';
       ctx.lineWidth = 2;
-      this._roundRect(ctx, x0, y0, w, h, 12.5);
+      this._roundRect(ctx, x0, y0, w, h, rad);
       ctx.stroke();
     }
     if (o.arrow) {
       ctx.fillStyle = o.bg ? shade(o.bg, 0.92) : o.dark ? 'rgba(31,45,51,0.92)' : o.highlight ? (isDark ? '#0b1120' : '#ffffff') : (isDark ? '#1e293b' : '#fff');
       ctx.beginPath(); ctx.moveTo(x - 6, y - 0.5); ctx.lineTo(x + 6, y - 0.5); ctx.lineTo(x, y + 6); ctx.closePath(); ctx.fill();
-      if (o.highlight) {
-        ctx.strokeStyle = isDark ? '#38bdf8' : '#0284c7';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(x - 6, y - 0.5); ctx.lineTo(x, y + 6); ctx.lineTo(x + 6, y - 0.5); ctx.stroke();
-      }
     }
-    let tx = x0 + 10;
+    let tx = x0 + (o.animeCampus ? 9 : 10);
     if (o.dot) {
       ctx.fillStyle = o.dot;
       ctx.beginPath(); ctx.arc(tx + 3.5, y0 + h / 2, 3.5, 0, Math.PI * 2); ctx.fill();
       tx += dotW;
     }
-    if (o.highlight) {
+    if (o.animeCampus) {
+      ctx.fillStyle = o.highlight ? '#ffffff' : (isDark ? '#f9a8d4' : '#9d174d');
+    } else if (o.highlight) {
       ctx.fillStyle = isDark ? '#ffffff' : '#000000';
     } else {
       ctx.fillStyle = o.fg || (o.dark ? '#fff' : PAL.pillFg);
     }
     ctx.textBaseline = 'middle';
-    ctx.font = `${(o.bold || o.highlight) ? 700 : 600} ${fs}px ${FONT}`;
-    ctx.fillText(text, tx, y0 + h / 2 + 1);
+    ctx.font = `${(o.bold || o.highlight || o.animeCampus) ? 700 : 600} ${fs}px ${FONT}`;
+    ctx.fillText(text, tx, y0 + h / 2 + 0.5);
     if (o.count) {
       ctx.font = `700 ${fs}px ${FONT}`;
       ctx.fillStyle = o.countColor;
-      ctx.fillText(o.count, tx + tw + 8, y0 + h / 2 + 1);
+      ctx.fillText(o.count, tx + tw + 8, y0 + h / 2 + 0.5);
     }
   }
 
@@ -1794,52 +2098,162 @@ export class IsoMap {
     ctx.restore();
   }
 
-  // แผ่นป้าย: กล่องบางสีชมพู + ตัวอักษรบนด้านที่หันเข้าหากล้อง (กลับทิศให้อ่านจากซ้ายไปขวาเสมอ)
+  _parkingSign(ctx, it) {
+    if (this.scale < 1.1) return;
+    const z = 3.0 * this.zMul;
+    const foot = this.project(it.x, it.y, 0), top = this.project(it.x, it.y, z);
+    ctx.save();
+    ctx.strokeStyle = '#e5e1ef'; ctx.lineWidth = Math.max(1.2, this.scale * 0.22);
+    ctx.beginPath(); ctx.moveTo(foot[0], foot[1]); ctx.lineTo(top[0], top[1]); ctx.stroke();
+    const sz = Math.max(10, Math.min(24, this.scale * 2.2));
+    this._roundRect(ctx, top[0] - sz / 2, top[1] - sz, sz, sz, sz * 0.22);
+    ctx.fillStyle = '#5b6fd8'; ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.font = `800 ${Math.round(sz * 0.7)}px sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('P', top[0], top[1] - sz / 2 + 0.5);
+    ctx.restore();
+  }
+
+  // แผ่นป้ายโรงพยาบาลสีขาวขอบชมพู + ดอกไม้หน้าป้าย (อ่านจากซ้ายไปขวาเสมอ)
   _sign(ctx, it) {
     const { horiz, mid, t, L, z0, z1 } = it;
     const pt = (u, v) => (horiz ? [u, v] : [v, u]);
     const poly = [pt(L[0], mid - t), pt(L[1], mid - t), pt(L[1], mid + t), pt(L[0], mid + t)];
-    this._prism(ctx, poly, z0, z1, '#d94f8f', '#f48fbf');
+    this._prism(ctx, poly, z0, z1, '#ffffff', '#f9a8cf', false, { isBuilding: true });
     const c = Math.cos(this.angle), s = Math.sin(this.angle);
     for (const side of [-1, 1]) {
       const n = horiz ? [0, side] : [side, 0];
-      if (n[0] * c - n[1] * s + (n[0] * s + n[1] * c) <= 0.0001) continue;  // ด้านนี้หันหนีกล้อง
-      const v = mid + side * t * 1.02;
+      if (n[0] * c - n[1] * s + (n[0] * s + n[1] * c) <= 0.0001) continue;
+      // แปลงดอกไม้หน้าป้าย
+      const bedV = mid + side * (t + 0.75);
+      const bedPoly = [pt(L[0], bedV - 0.5), pt(L[1], bedV - 0.5), pt(L[1], bedV + 0.5), pt(L[0], bedV + 0.5)];
+      this._poly(ctx, bedPoly, z0 + 0.02, '#8fcf7c');
+      if (this.scale >= 1.5) {
+        for (let k = 0; k < 10; k++) {
+          const u = L[0] + ((k + 0.5) / 10) * (L[1] - L[0]);
+          const [fx, fy] = this.project(...pt(u, bedV), z0 + 0.12);
+          ctx.fillStyle = k % 2 ? '#f9a8cf' : '#ffffff';
+          ctx.beginPath(); ctx.arc(fx, fy, Math.max(1, this.scale * 0.22), 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      const v = mid + side * t * 1.03;
       let a = this.project(...pt(L[0], v), z1), b = this.project(...pt(L[1], v), z1), d = this.project(...pt(L[0], v), z0);
       if (b[0] < a[0]) { a = this.project(...pt(L[1], v), z1); b = this.project(...pt(L[0], v), z1); d = this.project(...pt(L[1], v), z0); }
-      const W = 200, H = 50;
+      if (Math.abs(b[0] - a[0]) < 16) continue;
+      const W = 220, H = 56;
       ctx.save();
       ctx.transform((b[0] - a[0]) / W, (b[1] - a[1]) / W, (d[0] - a[0]) / H, (d[1] - a[1]) / H, a[0], a[1]);
-      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(6, 6, W - 12, H - 12);
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = `700 22px ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
-      ctx.fillText(it.text, W / 2, H / 2 + 1, W - 20);
+      ctx.fillStyle = this._theme === 'dark' ? '#fff4d6' : '#ffffff';
+      ctx.fillRect(4, 4, W - 8, H - 8);
+      ctx.strokeStyle = '#b02a72'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, W - 8, H - 8);
+      ctx.fillStyle = '#b02a72'; ctx.beginPath(); ctx.arc(24, H / 2, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(21.5, H / 2 - 7, 5, 14); ctx.fillRect(17, H / 2 - 2.5, 14, 5);
+      ctx.fillStyle = '#8c1d5a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `700 18px "IBM Plex Sans Thai", "Noto Sans Thai", sans-serif`;
+      ctx.fillText(it.text || 'รพ.ศูนย์การแพทย์ มฟล.', W / 2 + 12, H * 0.42, W - 52);
+      ctx.fillStyle = '#6b5a8a'; ctx.font = '600 9px sans-serif';
+      ctx.fillText('MFU MEDICAL CENTER', W / 2 + 12, H * 0.76, W - 52);
       ctx.restore();
     }
   }
 
-  _prism(ctx, poly, z0, z1, side, top, highlight = false) {
+  _prism(ctx, poly, z0, z1, side, top, highlight = false, opts = {}) {
     const isDark = this._theme === 'dark';
-    const highlightColor = isDark ? '#38bdf8' : '#0284c7';
+    const anime = this.opts.enhancedCampus !== false;
+    const highlightColor = isDark ? '#38bdf8' : '#d1428c';
     const ccw = signedArea(poly) > 0;
     const n = poly.length;
     const c = Math.cos(this.angle), s = Math.sin(this.angle);
+    const levels = opts.levels || 1;
+    const isBuilding = opts.isBuilding && anime;
+
     for (let i = 0; i < n; i++) {
       const a = poly[i], b = poly[(i + 1) % n];
-      // เวกเตอร์ตั้งฉากออกนอก (ในพิกัดที่หมุนแล้ว)
       let nx = b[1] - a[1], ny = -(b[0] - a[0]);
       if (!ccw) { nx = -nx; ny = -ny; }
       const rx = nx * c - ny * s, ry = nx * s + ny * c;
       if (rx + ry <= 0.0001) continue;
-      // แสงนุ่ม: หน้าที่หันเข้าหาแสงสว่างกว่า
       const len = Math.hypot(rx, ry) || 1;
-      const light = 0.8 + 0.15 * (rx / len);
+      const lightNorm = (ry - rx) / len;
+      const light = 0.8 + 0.16 * (rx / len);
       const p1 = this.project(a[0], a[1], z0), p2 = this.project(b[0], b[1], z0), p3 = this.project(b[0], b[1], z1), p4 = this.project(a[0], a[1], z1);
       ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.lineTo(p3[0], p3[1]); ctx.lineTo(p4[0], p4[1]); ctx.closePath();
-      ctx.fillStyle = shade(side, light);
+      ctx.fillStyle = (isBuilding || opts.isIsland) && anime ? toonShade(side, -lightNorm, isDark) : shade(side, light);
       ctx.fill();
+
+      if (opts.isIsland) {
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke();
+      } else if (isBuilding) {
+        ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.35)' : INK;
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+
+        // เส้นแบ่งชั้นอาคาร
+        if (levels > 1) {
+          for (let lv = 1; lv < levels; lv++) {
+            const zl = z0 + (z1 - z0) * (lv / levels);
+            const q1 = this.project(a[0], a[1], zl), q2 = this.project(b[0], b[1], zl);
+            ctx.beginPath(); ctx.moveTo(q1[0], q1[1]); ctx.lineTo(q2[0], q2[1]);
+            ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.3)' : 'rgba(255, 255, 255, 0.75)';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+        }
+
+        // หน้าต่างกระจก (กลางวันมีแสงสะท้อนเฉียง · กลางคืนเปิดไฟสีเหลืองอบอุ่นเป็นบางห้อง)
+        if (z1 - z0 >= 2.6 && this.scale >= 1.5) {
+          const wallLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const cols = Math.max(1, Math.floor(wallLen / 3.3));
+          for (let lv = 0; lv < levels; lv++) {
+            const wz0 = z0 + (z1 - z0) * (lv + 0.28) / levels;
+            const wz1 = z0 + (z1 - z0) * (lv + 0.72) / levels;
+            for (let k = 0; k < cols; k++) {
+              const u0 = (k + 0.26) / cols, u1 = (k + 0.74) / cols;
+              const q0 = [a[0] + (b[0] - a[0]) * u0, a[1] + (b[1] - a[1]) * u0];
+              const q1 = [a[0] + (b[0] - a[0]) * u1, a[1] + (b[1] - a[1]) * u1];
+              const wp1 = this.project(q0[0], q0[1], wz0), wp2 = this.project(q1[0], q1[1], wz0);
+              const wp3 = this.project(q1[0], q1[1], wz1), wp4 = this.project(q0[0], q0[1], wz1);
+              ctx.beginPath();
+              ctx.moveTo(wp1[0], wp1[1]); ctx.lineTo(wp2[0], wp2[1]); ctx.lineTo(wp3[0], wp3[1]); ctx.lineTo(wp4[0], wp4[1]);
+              ctx.closePath();
+              if (isDark) {
+                const litWin = (hash(`${opts.roomId || 'b'}:${i}:${lv}:${k}`) % 100) < 34;
+                ctx.fillStyle = litWin ? '#fde68a' : 'rgba(30, 41, 59, 0.88)';
+              } else {
+                ctx.fillStyle = rx > 0 ? '#e3edff' : '#c4c9f0';
+              }
+              ctx.fill();
+              ctx.strokeStyle = isDark ? 'rgba(15,23,42,0.5)' : INK;
+              ctx.lineWidth = 0.65;
+              ctx.stroke();
+              if (!isDark && this.scale >= 2.8) {
+                ctx.beginPath();
+                ctx.moveTo(wp1[0] + (wp4[0] - wp1[0]) * 0.25 + (wp2[0] - wp1[0]) * 0.2, wp1[1] + (wp4[1] - wp1[1]) * 0.25 + (wp2[1] - wp1[1]) * 0.2);
+                ctx.lineTo(wp1[0] + (wp4[0] - wp1[0]) * 0.75 + (wp2[0] - wp1[0]) * 0.45, wp1[1] + (wp4[1] - wp1[1]) * 0.75 + (wp2[1] - wp1[1]) * 0.45);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+                ctx.lineWidth = 1.1;
+                ctx.stroke();
+              }
+            }
+          }
+        }
+      }
     }
-    this._poly(ctx, poly, z1, top || side);
+    const roofFill = (isBuilding && isDark && isHex6(top)) ? mixHex(top, '#1e1b4b', 0.48) : (top || side);
+    this._poly(ctx, poly, z1, highlight && isHex6(roofFill) ? mixHex(roofFill, '#ffffff', 0.22) : roofFill);
+
+    if (opts.isIsland) {
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
+    } else if (isBuilding) {
+      ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.45)' : INK;
+      ctx.lineWidth = 1.9;
+      ctx.stroke();
+      ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+    }
+
     if (highlight) {
       ctx.save();
       ctx.shadowColor = isDark ? 'rgba(56, 189, 248, 0.75)' : 'rgba(2, 132, 199, 0.75)';
@@ -1848,7 +2262,7 @@ export class IsoMap {
       ctx.lineWidth = 2.5;
       ctx.stroke();
       ctx.restore();
-    } else if (z1 - z0 >= 1.5) {
+    } else if (z1 - z0 >= 1.5 && !isBuilding) {
       ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.stroke();  // ขอบบนผนังสว่าง
     }
   }
@@ -1918,20 +2332,99 @@ export class IsoMap {
 
   _tree(ctx, t, now) {
     const S = this.scale;
-    const k = this.zMul;
-    const [bx, by] = this.project(t.x, t.y, 0);
-    const sway = Math.sin(now / 1600 + t.x) * 0.06 * S;
-    ctx.fillStyle = 'rgba(30,70,50,0.13)';
-    ctx.beginPath(); ctx.ellipse(bx + 0.9 * S * t.s * k, by + 0.15 * S, 1.5 * S * t.s, 0.7 * S * t.s, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#8d6e52';
-    ctx.fillRect(bx - 0.12 * S, by - 1.6 * S * t.s * k, 0.24 * S, 1.6 * S * t.s * k);
-    const cy = by - 2.6 * S * t.s * k, rr = 1.25 * S * t.s * Math.max(0.2, k);
-    const g = ctx.createRadialGradient(bx - rr * 0.4 + sway, cy - rr * 0.45, rr * 0.1, bx + sway, cy, rr * 1.05);
-    g.addColorStop(0, '#a6e8a0'); g.addColorStop(0.55, '#5cc26c'); g.addColorStop(1, '#2f9a55');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(bx + sway, cy, rr, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    ctx.beginPath(); ctx.arc(bx - rr * 0.35 + sway, cy - rr * 0.35, rr * 0.35, 0, Math.PI * 2); ctx.fill();
+    const k = Math.max(0.25, this.zMul);
+    const [x, y] = this.project(t.x, t.y, 0);
+    const isDark = this._theme === 'dark';
+    const anime = this.opts.enhancedCampus !== false && t.kind;
+    if (!anime) {
+      const sway = Math.sin(now / 1600 + t.x) * 0.06 * S;
+      ctx.fillStyle = 'rgba(30,70,50,0.13)';
+      ctx.beginPath(); ctx.ellipse(x + 0.9 * S * (t.s || 1) * k, y + 0.15 * S, 1.5 * S * (t.s || 1), 0.7 * S * (t.s || 1), 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8d6e52';
+      ctx.fillRect(x - 0.12 * S, y - 1.6 * S * (t.s || 1) * k, 0.24 * S, 1.6 * S * (t.s || 1) * k);
+      const cy = y - 2.6 * S * (t.s || 1) * k, rr = 1.25 * S * (t.s || 1) * k;
+      ctx.fillStyle = isDark ? '#2d6a4f' : '#5cc26c';
+      ctx.beginPath(); ctx.arc(x + sway, cy, rr, 0, Math.PI * 2); ctx.fill();
+      return;
+    }
+
+    const time = now / 1000;
+    const gust = 0.5 + 1.05 * Math.max(0, Math.sin(time * 0.45 - t.x * 0.035 - t.y * 0.02));
+    const stem = (t.h || 2.6) * S * 0.75 * k;
+    const r = (t.r || 1.6) * S * 0.92 * k;
+    const sway = Math.sin(time * 1.6 + (t.seed || 0)) * r * 0.08 * gust;
+    const lit = isDark ? mixHex(t.kind.lit, '#1d1645', 0.52) : t.kind.lit;
+    const dark = isDark ? mixHex(t.kind.dark, '#1d1645', 0.52) : t.kind.dark;
+
+    if (t.kind.palm) {
+      const H = (t.h || 4.4) * S * 1.35 * k;
+      const tx = x + r * 0.35 + sway * 1.5, ty = y - H;
+      ctx.fillStyle = 'rgba(59, 42, 102, 0.15)';
+      ctx.beginPath(); ctx.ellipse(x + r * 0.55, y + r * 0.1, r * 1.05, r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = INK_SOLID; ctx.lineWidth = Math.max(2.0, r * 0.28);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - r * 0.15, y - H * 0.55, tx, ty); ctx.stroke();
+      ctx.strokeStyle = isDark ? '#6b5560' : '#c9a079'; ctx.lineWidth = Math.max(1.1, r * 0.18);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - r * 0.15, y - H * 0.55, tx, ty); ctx.stroke();
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < 7; i++) {
+          const a = -Math.PI / 2 + (i - 3) * 0.55 + (i > 3 ? 0.25 : -0.25);
+          const flap = Math.sin(time * 2.8 + (t.seed || 0) + i) * 0.11 * gust;
+          const len = r * (1.65 + (i % 2) * 0.28), droop = len * 0.55;
+          const ex = tx + Math.cos(a) * len, ey = ty + Math.sin(a) * len * 0.55 + droop * (0.6 + flap);
+          const mx = tx + Math.cos(a) * len * 0.5, my = ty + Math.sin(a) * len * 0.5 - len * 0.12;
+          ctx.strokeStyle = pass ? (i % 2 ? lit : dark) : INK_SOLID;
+          ctx.lineWidth = pass ? Math.max(1.4, r * 0.3) : Math.max(2.3, r * 0.44);
+          ctx.beginPath(); ctx.moveTo(tx, ty); ctx.quadraticCurveTo(mx, my, ex, ey); ctx.stroke();
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (r < 2.2) {
+      ctx.fillStyle = dark;
+      ctx.beginPath(); ctx.arc(x, y - stem, Math.max(1.4, r), 0, Math.PI * 2); ctx.fill();
+      return;
+    }
+    const cx = x + sway, cy = y - stem - r * 0.48;
+    ctx.fillStyle = 'rgba(59, 42, 102, 0.16)';
+    ctx.beginPath(); ctx.ellipse(x + r * 0.35, y + r * 0.08, r * 1.0, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = isDark ? '#5a4057' : '#a8754f';
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.8, r * 0.07);
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.14, y); ctx.lineTo(x - r * 0.1 + sway * 0.4, cy + r * 0.3);
+    ctx.lineTo(x + r * 0.1 + sway * 0.4, cy + r * 0.3); ctx.lineTo(x + r * 0.14, y);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    const blobs = [[-0.48, 0.12, 0.62], [0.48, 0.12, 0.62], [0, -0.32, 0.74], [0, 0.22, 0.6]];
+    ctx.beginPath();
+    for (const b of blobs) {
+      const bx0 = cx + b[0] * r, by0 = cy + b[1] * r, br = b[2] * r;
+      ctx.moveTo(bx0 + br, by0); ctx.arc(bx0, by0, br, 0, Math.PI * 2);
+    }
+    ctx.lineWidth = Math.max(1.3, r * 0.14); ctx.strokeStyle = INK_SOLID; ctx.stroke();
+    ctx.fillStyle = dark; ctx.fill();
+
+    ctx.beginPath();
+    for (const b of blobs) {
+      const bx0 = cx + b[0] * r - r * 0.09, by0 = cy + b[1] * r - r * 0.11, br = b[2] * r * 0.78;
+      ctx.moveTo(bx0 + br, by0); ctx.arc(bx0, by0, br, 0, Math.PI * 2);
+    }
+    ctx.fillStyle = lit; ctx.fill();
+
+    if (t.kind.blossom && r > 4.5) {
+      ctx.fillStyle = isDark ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.82)';
+      for (let i = 0; i < 5; i++) {
+        const a = (t.seed || 0) + i * 2.1, d = r * (0.24 + (i % 3) * 0.19);
+        ctx.beginPath(); ctx.arc(cx + Math.cos(a) * d, cy - r * 0.1 + Math.sin(a) * d * 0.8, Math.max(0.8, r * 0.07), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    if (!isDark) {
+      ctx.fillStyle = 'rgba(255,255,255,0.42)';
+      ctx.beginPath(); ctx.ellipse(cx - r * 0.28, cy - r * 0.52, r * 0.22, r * 0.11, -0.5, 0, Math.PI * 2); ctx.fill();
+    }
   }
 
   _drawRoute(ctx, now) {

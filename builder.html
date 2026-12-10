@@ -3,51 +3,101 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Map Builder — โรงพยาบาลสีชมพู</title>
-  <link rel="icon" href="/static/img/logo.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <title>Map Builder 2.0 — รพ.ศูนย์การแพทย์ มฟล. (MCH)</title>
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <div class="builder">
   <header class="bhead">
-    <div class="t" style="font-weight:700;font-size:16px;">Map Builder<small style="display:block;font-size:12px;opacity:0.8;">เครื่องมือแก้ไขแผนที่ · <span id="hospital">โรงพยาบาลศูนย์การแพทย์ มฟล.</span></small></div>
+    <div class="t" style="font-weight:700;font-size:16px;">
+      ✦ Map Builder 2.0
+      <small style="display:block;font-size:12px;opacity:0.85;"><span id="hospital">รพ.ศูนย์การแพทย์ มฟล. (MCH)</span></small>
+    </div>
     <select id="bSel" aria-label="อาคาร"></select>
     <select id="fSel" aria-label="ชั้น"></select>
+    <button class="btn on" id="satToggleBtn" title="เปิด/ปิดภาพดาวเทียม Google Maps ทาบพื้นหลัง">🛰️ ภาพดาวเทียม</button>
+    <button class="btn on" id="splitToggleBtn" title="เปิด/ปิดจอพรีวิว 3D Anime คู่กัน">👁️ จอคู่ 3D สด</button>
+    <a class="btn ghost" href="https://maps.app.goo.gl/vYKEJTbs5FMNoswb8" target="_blank" rel="noopener" title="เปิดพิกัดจริงบน Google Maps">📍 Google Maps</a>
     <span class="sp"></span>
     <span class="kbd" id="dirtyMark"></span>
-    <button class="btn" id="saveBtn" title="บันทึกร่างใน Browser">บันทึกร่าง (Local)</button>
-    <button class="btn primary" id="pubBtn" title="ส่งออกไฟล์ JSON">ดาวน์โหลด JSON</button>
-    <a class="btn ghost" href="index.html">กลับหน้าแผนที่</a>
+    <button class="btn ghost" id="undoBtn" title="ย้อนกลับ (Ctrl+Z)" disabled>↶ ย้อนกลับ</button>
+    <button class="btn primary" id="saveBtn" title="บันทึกทับไฟล์ map.json ทันที (Ctrl+S)">💾 บันทึกแผนที่</button>
+    <button class="btn" id="pubBtn" title="ดาวน์โหลดไฟล์ map.json เก็บไว้">⬇️ ส่งออก JSON</button>
+    <a class="btn ghost" href="index.html">กลับหน้าแผนที่ →</a>
   </header>
 
   <nav class="tools" aria-label="เครื่องมือ">
-    <button data-tool="select" title="เลือก / ย้าย (V)" class="active"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 8-6 1.5L10 19z"/></svg></button>
-    <button data-tool="rect" title="วาดห้องสี่เหลี่ยม (R)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="14" rx="1"/></svg></button>
-    <button data-tool="poly" title="วาดห้องหลายเหลี่ยม (P) — ดับเบิลคลิกเพื่อจบ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8l7-4 9 5-3 11H6z"/></svg></button>
+    <button class="tlabel active" data-tool="select" title="เลือก / ย้าย / ดึงขอบตึก (V)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 8-6 1.5L10 19z"/></svg>
+      <span>เลือก</span>
+    </button>
+    <button class="tlabel" data-tool="rect" title="ลากวาดตึก/ห้องสี่เหลี่ยม (R)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="14" rx="1"/></svg>
+      <span>วาดตึก</span>
+    </button>
+    <button class="tlabel" data-tool="poly" title="คลิกวาดตึกรูปทรงอิสระ/ตัว L (P) — ดับเบิลคลิกเพื่อจบ">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8l7-4 9 5-3 11H6z"/></svg>
+      <span>หลายมุม</span>
+    </button>
     <hr>
-    <button data-tool="node" title="ปักจุดนำทาง / วาดทางเดิน (N)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8 16l8-8"/></svg></button>
-    <button data-tool="edge" title="เชื่อมจุด (E): คลิกจุดแรก แล้วคลิกจุดที่สอง"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20 20 4"/><path d="M14 4h6v6"/></svg></button>
-    <button data-tool="door" title="กำหนดประตูห้อง (D): เลือกห้อง แล้วคลิกจุด"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 21V4h10v17"/><path d="M15 6l4 2v13"/><circle cx="12" cy="13" r="1" fill="currentColor"/></svg></button>
+    <button class="tlabel" data-tool="road_main" title="คลิกต่อเนื่องเพื่อวาดถนนหลัก + ต้นมะพร้าวข้างทาง (1)">
+      <span style="font-size:16px">🛣️</span>
+      <span>ถนนหลัก</span>
+    </button>
+    <button class="tlabel" data-tool="road_inner" title="คลิกต่อเนื่องเพื่อวาดถนนภายใน รพ. (2)">
+      <span style="font-size:16px">🚗</span>
+      <span>ถนนใน</span>
+    </button>
+    <button class="tlabel" data-tool="road_path" title="คลิกต่อเนื่องเพื่อวาดทางเดินเท้าเข้าตึก (3)">
+      <span style="font-size:16px">🚶</span>
+      <span>ทางเดิน</span>
+    </button>
     <hr>
-    <button id="delBtn" title="ลบที่เลือก (Delete)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
-    <button id="fitBtn" title="พอดีจอ (F)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="tlabel" data-tool="node" title="ปักจุดนำทางในอาคาร (N)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8 16l8-8"/></svg>
+      <span>จุดนำทาง</span>
+    </button>
+    <button class="tlabel" data-tool="door" title="กำหนดประตูห้อง (D)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 21V4h10v17"/><path d="M15 6l4 2v13"/></svg>
+      <span>ประตู</span>
+    </button>
+    <hr>
+    <button class="tlabel" id="delBtn" title="ลบสิ่งที่เลือก (Delete)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+      <span>ลบ</span>
+    </button>
+    <button class="tlabel" id="fitBtn" title="ซูมพอดีจอ (F)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      <span>พอดีจอ</span>
+    </button>
   </nav>
 
-  <main class="stage tool-select" id="stage">
-    <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
-    <div class="hint" id="hint">เลือกเครื่องมือทางซ้าย · ลากพื้นที่ว่างเพื่อเลื่อน · ล้อเมาส์เพื่อซูม</div>
-    <div class="coords" id="coords">0, 0 ม.</div>
-  </main>
+  <div class="workarea" id="workarea">
+    <main class="stage tool-select" id="stage">
+      <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="hint" id="hint">คลิกตึกเพื่อปรับขนาด/ความสูง/สี · หรือเลือกแปรงถนนทางซ้ายแล้วคลิกไล่ตามภาพดาวเทียม</div>
+      <div class="coords" id="coords">0, 0 ม.</div>
+    </main>
+
+    <section class="preview3d" id="previewPane" aria-label="พรีวิวแผนที่ 3D สด">
+      <div class="p3head">
+        <span class="p3badge">✨ พรีวิว 3D Anime สด (อัปเดตทันทีตามที่แก้)</span>
+        <div class="p3btns">
+          <button type="button" id="p3RotL" title="หมุนซ้าย">↺</button>
+          <button type="button" id="p3RotR" title="หมุนขวา">↻</button>
+          <button type="button" id="p3Fit" title="พอดีจอ 3D">⌂</button>
+        </div>
+      </div>
+      <canvas id="isoPreview"></canvas>
+    </section>
+  </div>
 
   <aside class="panel">
     <div class="tabs" role="tablist">
-      <button data-tab="props" class="active">คุณสมบัติ</button>
-      <button data-tab="mapping">จับคู่ HOSxP</button>
-      <button data-tab="route">ทดสอบเส้นทาง</button>
-      <button data-tab="floor">อาคาร/ชั้น</button>
+      <button data-tab="props" class="active">ปรับแต่งตึก/ถนน</button>
+      <button data-tab="floor">ภาพดาวเทียม/ชั้น</button>
+      <button data-tab="route">ตรวจเส้นทาง</button>
+      <button data-tab="mapping">HOSxP</button>
     </div>
     <div class="pbody" id="pbody"></div>
   </aside>

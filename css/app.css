@@ -574,3 +574,56 @@ body.bigtext .sheet-fab small { font-size: 12px; }
 .moodbox .fbimg img { max-width: 160px; max-height: 120px; border-radius: 10px; border: 1px solid var(--line); object-fit: cover; }
 .moodbox .fbdoc { display: inline-block; margin-top: 4px; font-size: 12.5px; }
 .moodbox .mlist { max-height: 220px; }
+
+
+/* ---------- Builder 2.0: Split 2D + Live 3D Anime & Easy Controls ---------- */
+.workarea { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; min-height: 0; }
+.workarea.no-3d { grid-template-columns: 1fr; }
+.workarea.no-3d .preview3d { display: none; }
+.preview3d {
+  position: relative; overflow: hidden; border-left: 1px solid var(--line);
+  background: linear-gradient(145deg, #ebe9fe 0%, #f8fafc 48%, #fce7f3 100%);
+}
+.preview3d canvas { width: 100%; height: 100%; display: block; }
+.preview3d .p3head {
+  position: absolute; top: 10px; left: 10px; right: 10px; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; pointer-events: none;
+}
+.preview3d .p3badge {
+  background: rgba(30, 27, 46, 0.85); color: #fff; font-size: 12px; font-weight: 700;
+  padding: 5px 11px; border-radius: 999px; backdrop-filter: blur(6px);
+}
+.preview3d .p3btns { display: flex; gap: 4px; pointer-events: auto; }
+.preview3d .p3btns button {
+  width: 30px; height: 30px; border-radius: 8px; border: 0;
+  background: rgba(30, 27, 46, 0.85); color: #fff; font-weight: 700; font-size: 14px;
+}
+.preview3d .p3btns button:hover { background: var(--brand); }
+
+.tools { overflow-y: auto; width: 62px; }
+.builder { grid-template-columns: 62px 1fr 370px; }
+.tools button.tlabel {
+  width: 52px; height: auto; min-height: 44px; padding: 5px 2px;
+  display: flex; flex-direction: column; gap: 2px; font-size: 10px; line-height: 1.1;
+}
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; }
+.swatch {
+  width: 26px; height: 26px; border-radius: 8px; border: 2px solid rgba(0,0,0,0.12);
+  padding: 0; transition: transform 0.12s;
+}
+.swatch:hover { transform: scale(1.12); }
+.swatch.on { border-color: #1e1b2e; box-shadow: 0 0 0 2px #fff inset; transform: scale(1.1); }
+.mini-btns { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+.mini-btns button {
+  border: 1px solid var(--line); background: #f8fbfa; border-radius: 8px;
+  padding: 5px 8px; font-size: 12px; font-weight: 600; color: var(--ink-2);
+}
+.mini-btns button:hover { background: var(--brand-soft); color: var(--brand-dark); border-color: rgba(217,76,145,0.35); }
+.range-row { display: flex; align-items: center; gap: 8px; }
+.range-row input[type="range"] { flex: 1; accent-color: var(--brand); min-height: 24px; padding: 0; }
+.range-row input[type="number"] { width: 68px; text-align: center; padding: 5px 6px; min-height: 32px; }
+.btn.on { background: var(--teal-grad); color: #fff; }
+@media (max-width: 1100px) {
+  .workarea { grid-template-columns: 1fr; grid-template-rows: 1fr 42%; }
+  .preview3d { border-left: 0; border-top: 1px solid var(--line); }
+}
