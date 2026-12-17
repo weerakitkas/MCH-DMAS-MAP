@@ -4,26 +4,33 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MCH SCP Map — รพ.ศูนย์การแพทย์ มฟล.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --sky: linear-gradient(145deg, #ebe9fe 0%, #f8fafc 48%, #fce7f3 100%);
-      --panel-bg: rgba(255, 255, 255, 0.94);
-      --text: #1e293b;
-      --muted: #64748b;
-      --accent: #b02a72;
-      --accent-soft: rgba(176, 42, 114, 0.12);
-      --border: rgba(176, 42, 114, 0.22);
-      --shadow: 0 8px 26px rgba(67, 45, 110, 0.14);
+      --sky: linear-gradient(145deg, #fbf7f0 0%, #f8fafc 48%, #fdf2f4 100%);
+      --panel-bg: rgba(255, 253, 249, 0.95);
+      --text: #23191b;
+      --muted: #6b5e62;
+      --accent: #9e1b32;
+      --accent-hover: #7a1226;
+      --accent-soft: rgba(158, 27, 50, 0.11);
+      --gold: #c99700;
+      --border: rgba(201, 151, 0, 0.34);
+      --shadow: 0 8px 26px rgba(90, 20, 34, 0.13);
     }
     body.dark-mode {
-      --sky: radial-gradient(circle at 50% 25%, #1e1b4b 0%, #0f1026 75%);
-      --panel-bg: rgba(20, 18, 42, 0.9);
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #f472b6;
-      --accent-soft: rgba(244, 114, 182, 0.16);
-      --border: rgba(244, 114, 182, 0.28);
-      --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      --sky: radial-gradient(circle at 50% 25%, #2a1219 0%, #120b0f 75%);
+      --panel-bg: rgba(28, 16, 21, 0.92);
+      --text: #faf5f2;
+      --muted: #b8a4aa;
+      --accent: #e5536b;
+      --accent-hover: #f26d82;
+      --accent-soft: rgba(229, 83, 107, 0.18);
+      --gold: #e5b84b;
+      --border: rgba(229, 184, 75, 0.32);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body, html {
@@ -43,13 +50,15 @@
       backdrop-filter: blur(10px);
     }
     .top-left select, .top-left input {
-      border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 999px;
+      border: 1px solid rgba(158, 27, 50, 0.24); border-radius: 999px;
       padding: 6px 12px; font-size: 13px; font-weight: 600;
       background: transparent; color: var(--text); outline: none;
+      transition: border-color 0.15s;
     }
+    .top-left select:focus, .top-left input:focus { border-color: var(--accent); }
     .top-left select { cursor: pointer; }
-    .top-left select option { background: #ffffff; color: #1e293b; }
-    body.dark-mode .top-left select option { background: #1e1b4b; color: #f1f5f9; }
+    .top-left select option { background: #fffdf9; color: #23191b; }
+    body.dark-mode .top-left select option { background: #24141a; color: #faf5f2; }
     .search-wrap { position: relative; }
     #searchInput { width: 190px; font-weight: 500; }
     #searchInput::placeholder { color: var(--muted); }
@@ -74,36 +83,40 @@
     }
     .builder-pill {
       display: inline-flex; align-items: center; gap: 7px;
-      background: #1e1b2e; color: #ffffff; text-decoration: none;
+      background: #9e1b32; color: #ffffff; text-decoration: none;
       padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
-      border: 2px solid #ffffff; box-shadow: 0 6px 20px rgba(30, 27, 46, 0.25);
-      transition: transform 0.15s, background 0.15s;
+      border: 2px solid #e5b84b; box-shadow: 0 6px 20px rgba(158, 27, 50, 0.28);
+      transition: transform 0.15s, background 0.15s, border-color 0.15s;
     }
-    .builder-pill:hover { background: #b02a72; transform: translateY(-1px); }
+    .builder-pill:hover { background: #7a1226; border-color: #f5c542; transform: translateY(-1px); }
 
     /* Right-side Sleek Vertical Icon Rail (exact SCP-Remote style) */
     .rail {
       position: absolute; top: 14px; right: 14px; z-index: 20;
       display: flex; flex-direction: column; gap: 5px;
-      background: rgba(255, 255, 255, 0.92); padding: 6px; border-radius: 16px;
-      box-shadow: var(--shadow); border: 1px solid rgba(255, 255, 255, 0.8);
-    }
-    body.dark-mode .rail {
-      background: rgba(24, 20, 48, 0.92); border-color: rgba(244, 114, 182, 0.25);
+      background: var(--panel-bg); padding: 6px; border-radius: 16px;
+      box-shadow: var(--shadow); border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
     }
     .rail button {
       width: 36px; height: 36px; border-radius: 10px; border: 1.5px solid transparent;
-      background: #231f33; color: #ffffff; cursor: pointer;
+      background: #2c161c; color: #fffdf9; cursor: pointer;
       display: grid; place-items: center; font-size: 16px; font-weight: 700;
       transition: transform 0.12s, background 0.15s, border-color 0.15s;
     }
-    .rail button:hover { background: #3b3354; transform: scale(1.05); }
+    .rail button:hover { background: #541b29; transform: scale(1.05); }
     .rail button:active { transform: scale(0.95); }
     .rail button.active-amber {
-      background: #fffbeb; color: #d97706; border-color: #f59e0b;
+      background: #fef9e7; color: #9a7000; border-color: #c99700;
+    }
+    body.dark-mode .rail button.active-amber {
+      background: rgba(229, 184, 75, 0.18); color: #f5c542; border-color: #e5b84b;
     }
     .rail button.active-pink {
-      background: #fdf2f8; color: #b02a72; border-color: #ec4899;
+      background: #fdf2f4; color: #9e1b32; border-color: #9e1b32;
+    }
+    body.dark-mode .rail button.active-pink {
+      background: rgba(229, 83, 107, 0.2); color: #fda4af; border-color: #e5536b;
     }
 
     /* Bottom-left Info Card */
@@ -112,14 +125,16 @@
       background: var(--panel-bg); padding: 11px 16px; border-radius: 14px;
       box-shadow: var(--shadow); backdrop-filter: blur(10px);
       font-size: 13px; line-height: 1.5; pointer-events: none; max-width: 330px;
-      border: 1px solid var(--border); transition: all 0.18s;
+      border: 1px solid var(--border); border-left: 3.5px solid var(--gold);
+      transition: all 0.18s;
     }
-    .info-box.hover-active { border-color: var(--accent); transform: translateY(-2px); }
+    .info-box.hover-active { border-color: var(--accent); border-left-color: var(--accent); transform: translateY(-2px); }
     .info-title { font-weight: 700; font-size: 14.5px; color: var(--accent); }
     .info-meta { color: var(--muted); font-size: 12.5px; }
     .info-badge {
       display: inline-block; margin-top: 5px; padding: 2px 9px; border-radius: 999px;
       background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 700;
+      border: 1px solid rgba(201, 151, 0, 0.35);
     }
   </style>
 </head>

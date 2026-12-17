@@ -889,17 +889,14 @@ export class IsoMap {
         r._roofH = 0.2;
         continue;
       }
-      if (r.decor === 'sign') {                           // ป้ายชื่อโรงพยาบาล + แปลงดอกไม้ด้านหน้า
+      if (r.decor === 'sign') {                           // ป้ายศูนย์การแพทย์ มหาวิทยาลัยแม่ฟ้าหลวง + พุ่มไม้ดอกด้านหน้า
         const horiz = b.x2 - b.x1 >= b.y2 - b.y1;
-        const mid = horiz ? (b.y1 + b.y2) / 2 : (b.x1 + b.x2) / 2, t = 0.4;
+        const mid = horiz ? (b.y1 + b.y2) / 2 : (b.x1 + b.x2) / 2, t = 0.65;
         const L = horiz ? [b.x1, b.x2] : [b.y1, b.y2];
         const rect = (u1, u2, v1, v2) => (horiz ? this._rect(u1, v1, u2 - u1, v2 - v1) : this._rect(v1, u1, v2 - v1, u2 - u1));
-        const basePoly = this._rect(b.x1 + 0.2, b.y1 + 0.2, Math.max(1, b.x2 - b.x1 - 0.4), Math.max(1, b.y2 - b.y1 - 0.4));
-        const bc = centroid(basePoly);
-        items.push({ type: 'prism', poly: basePoly, z0: 0, z1: 0.45, color: '#f4f0e6', top: '#fffaf0', cx: bc[0], cy: bc[1] - 0.02 });
         const poly = rect(L[0] + 0.4, L[1] - 0.4, mid - t, mid + t), c = centroid(poly);
-        items.push({ type: 'sign', poly, horiz, mid, t, L: [L[0] + 0.4, L[1] - 0.4], z0: 0.45, z1: 3.3, text: r.short_name || r.name, cx: c[0], cy: c[1] + 0.01 });
-        r._roofH = 3.3;
+        items.push({ type: 'sign', poly, horiz, mid, t, L: [L[0] + 0.4, L[1] - 0.4], z0: 0, z1: 3.6, text: r.short_name || r.name, cx: c[0], cy: c[1] + 0.01 });
+        r._roofH = 3.6;
         continue;
       }
       if (r.decor === 'carport') {
@@ -1002,6 +999,23 @@ export class IsoMap {
       items.push({ type: 'prism', poly, z0: 0, z1: h, color: wallCol, top: roofCol, cx: c[0], cy: c[1], roomId: r.id, levels, isBuilding: true });
     }
 
+    // สะพานเชื่อมลอยฟ้า 2 แนวระหว่างอาคารหลัก MCH (c_ari) กับอาคารบริการ (c_fitness) ข้ามถนนด้านหลัง
+    const mchR = this.doc.rooms.find((r) => r.floor_id === f.id && r.id === 'c_ari');
+    const svcR = this.doc.rooms.find((r) => r.floor_id === f.id && r.id === 'c_fitness');
+    if (mchR?.polygon?.length >= 3 && svcR?.polygon?.length >= 3) {
+      const ba = bbox(mchR.polygon), bf = bbox(svcR.polygon);
+      const ox1 = Math.max(ba.x1, bf.x1), ox2 = Math.min(ba.x2, bf.x2);
+      if (bf.y2 < ba.y1 && ox2 - ox1 >= 12) {
+        const cyBridge = (bf.y2 + ba.y1) / 2;
+        const y0 = bf.y2 - 0.5, y1 = ba.y1 + 0.5;
+        for (const frac of [0.3, 0.7]) {
+          const cxBridge = ox1 + (ox2 - ox1) * frac;
+          const bPoly = this._rect(cxBridge - 2.25, y0, 4.5, y1 - y0);
+          items.push({ type: 'prism', poly: bPoly, z0: 3.4, z1: 5.2, color: '#dce6ee', top: '#f8fafc', cx: cxBridge, cy: cyBridge, isBuilding: true });
+        }
+      }
+    }
+
     // ต้นไม้ 2.5D Anime (ต้นไม้เขียว, ชมพูพันธุ์ทิพย์, ราชพฤกษ์ + ต้นมะพร้าวริมถนนหลัก) + ดอกไม้ + เมฆ
     const nodes = new Map(this.doc.nodes.filter((n) => n.floor_id === f.id).map((n) => [n.id, n]));
     const segs = this.doc.edges
@@ -1044,9 +1058,12 @@ export class IsoMap {
       }
     }
     // 2) ต้นไม้กระจายทั่วพื้นที่สีเขียวของมหาวิทยาลัย/รพ.
+    const area = f.width * f.height;
+    const treeStep = Math.max(16, Math.round(Math.sqrt(area / 380)));
+    const maxTrees = Math.min(260, Math.round(area / 1300));
     let treeCount = 0;
-    for (let gy = 8; gy < f.height - 6 && treeCount < 135; gy += 16) {
-      for (let gx = 8; gx < f.width - 6 && treeCount < 135; gx += 16) {
+    for (let gy = 8; gy < f.height - 6 && treeCount < maxTrees; gy += treeStep) {
+      for (let gx = 8; gx < f.width - 6 && treeCount < maxTrees; gx += treeStep) {
         const x = gx + (rt() - 0.5) * 9, y = gy + (rt() - 0.5) * 9;
         if (rt() < 0.28 || !clear(x, y, 3.2)) continue;
         let roll = rt() * weightSum, tk = TREE_KINDS[0];
@@ -1061,12 +1078,14 @@ export class IsoMap {
     }
     // 3) ดอกไม้ & กอหญ้า + ก้อนเมฆ
     const flowers = [];
-    for (let i = 0; i < 900 && flowers.length < 320; i++) {
+    const maxFlowers = Math.min(480, Math.round(area / 500));
+    for (let i = 0; i < maxFlowers * 3 && flowers.length < maxFlowers; i++) {
       const fx = 5 + rt() * (f.width - 10), fy = 5 + rt() * (f.height - 10);
       if (!clear(fx, fy, 1.0)) continue;
       flowers.push({ x: fx, y: fy, color: FLOWER_COLORS[Math.floor(rt() * FLOWER_COLORS.length)], tuft: rt() < 0.55 });
     }
-    const clouds = Array.from({ length: 6 }, () => ({
+    const cloudCount = Math.max(6, Math.min(10, Math.round(area / 45000)));
+    const clouds = Array.from({ length: cloudCount }, () => ({
       x: rt() * f.width, y: rt() * f.height,
       size: 7 + rt() * 6, speed: 1.4 + rt() * 1.5,
       puffs: 4 + Math.floor(rt() * 3), seed: rt() * 10,
@@ -1261,24 +1280,44 @@ export class IsoMap {
     const f = this.floors?.[this.floorId];
     if (!f || !this.w) return;
     this._fitted = true;
-    const corners = [[-4, -4], [f.width + 4, -4], [f.width + 4, f.height + 4], [-4, f.height + 4]];
     let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
-    for (const [x, y] of corners) {
-      const [xr, yr] = this._rot(x, y, this.targetAngle);
-      const sx = (xr - yr) * COS30, sy = (xr + yr) * SIN30;
-      minX = Math.min(minX, sx); maxX = Math.max(maxX, sx); minY = Math.min(minY, sy); maxY = Math.max(maxY, sy - 3);
+    const pts = [];
+    if (f.style === 'campus' && this.doc) {
+      for (const r of this.doc.rooms || []) {
+        if (r.floor_id !== f.id || !r.polygon?.length) continue;
+        const z = r.kind === 'building' ? (Number(r.height) || 6) + 2 : 0;
+        for (const p of r.polygon) {
+          pts.push([p[0], p[1], 0]);
+          if (z > 0) pts.push([p[0], p[1], z]);
+        }
+      }
+    }
+    if (pts.length) {
+      for (const [x, y, z] of pts) {
+        const [xr, yr] = this._rot(x, y, this.targetAngle);
+        const sx = (xr - yr) * COS30, sy = (xr + yr) * SIN30 - z;
+        minX = Math.min(minX, sx); maxX = Math.max(maxX, sx); minY = Math.min(minY, sy); maxY = Math.max(maxY, sy);
+      }
+      minX -= 40; maxX += 40; minY -= 20; maxY += 42;
+    } else {
+      const corners = [[-4, -4], [f.width + 4, -4], [f.width + 4, f.height + 4], [-4, f.height + 4]];
+      for (const [x, y] of corners) {
+        const [xr, yr] = this._rot(x, y, this.targetAngle);
+        const sx = (xr - yr) * COS30, sy = (xr + yr) * SIN30;
+        minX = Math.min(minX, sx); maxX = Math.max(maxX, sx); minY = Math.min(minY, sy); maxY = Math.max(maxY, sy - 3);
+      }
     }
     const top = this.opts.padTop || 0, bottom = this.opts.padBottom || 0;
     const availH = this.h - top - bottom - padding * 2;
     const s = Math.min((this.w - padding * 2) / (maxX - minX), availH / (maxY - minY));
-    this.scale = Math.max(2, s);
+    this.scale = Math.max(0.5, s);
     const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
     this.pan = [-midX * this.scale, -midY * this.scale + (top - bottom) / 2];
     this.dirty = true;
   }
 
   zoomBy(f, sx = this.w / 2, sy = this.h / 2) {
-    const ns = Math.max(2, Math.min(80, this.scale * f));
+    const ns = Math.max(0.5, Math.min(80, this.scale * f));
     const k = ns / this.scale;
     const cx = this.w / 2 + this.pan[0], cy = this.h / 2 + this.pan[1];
     this.pan[0] += (sx - cx) * (1 - k);
@@ -1287,7 +1326,7 @@ export class IsoMap {
     this.dirty = true;
   }
 
-  zoomSmooth(f) { this._zoomAnim = { target: Math.max(2, Math.min(80, this.scale * f)) }; this.dirty = true; }
+  zoomSmooth(f) { this._zoomAnim = { target: Math.max(0.5, Math.min(80, this.scale * f)) }; this.dirty = true; }
 
   rotate(dir) { this.targetAngle += (dir * Math.PI) / 2; this.dirty = true; }
 
@@ -1620,9 +1659,11 @@ export class IsoMap {
       const r = rooms.find((x) => x.id === targetId);
       if (r && r.kind !== 'corridor') {
         const isDark = this._theme === 'dark';
-        const strokeColor = isDark ? '#38bdf8' : '#d1428c';
+        const strokeColor = isDark ? '#f5c542' : '#9e1b32';
         const hz = r.kind === 'building' ? (r._roofH ?? (r.link_floor ? 6 : 4)) * this.zMul : 0.02;
         ctx.save();
+        ctx.shadowColor = isDark ? 'rgba(245, 197, 66, 0.55)' : 'rgba(158, 27, 50, 0.45)';
+        ctx.shadowBlur = 10;
         ctx.strokeStyle = strokeColor;
         ctx.lineWidth = 3;
         this._polyPath(ctx, r.polygon, hz);
@@ -1907,7 +1948,7 @@ export class IsoMap {
       placed.push([sx, ly, w]);
       if (isCampus && r.kind === 'building') {
         const [, roofY] = this.project(cx, cy, roofZ);
-        ctx.strokeStyle = isHi ? '#b02a72' : 'rgba(176, 42, 114, 0.45)';
+        ctx.strokeStyle = isHi ? (this._theme === 'dark' ? '#f5c542' : '#9e1b32') : (this._theme === 'dark' ? 'rgba(229, 184, 75, 0.5)' : 'rgba(201, 151, 0, 0.55)');
         ctx.lineWidth = isHi ? 1.6 : 1.1;
         ctx.beginPath(); ctx.moveTo(sx, ly); ctx.lineTo(sx, roofY); ctx.stroke();
       } else if (dy) {
@@ -1944,7 +1985,7 @@ export class IsoMap {
     const isDark = this._theme === 'dark';
     const rad = o.animeCampus ? 8.5 : 12.5;
     ctx.save();
-    ctx.shadowColor = o.bg ? 'rgba(224,71,158,0.35)' : o.highlight ? 'rgba(176,42,114,0.38)' : 'rgba(20,50,50,0.14)';
+    ctx.shadowColor = o.bg ? 'rgba(158,27,50,0.35)' : o.highlight ? 'rgba(158,27,50,0.42)' : 'rgba(60,20,28,0.14)';
     ctx.shadowBlur = (o.bg || o.highlight) ? 12 : 8;
     ctx.shadowOffsetY = 2;
     if (o.bg) {
@@ -1952,7 +1993,7 @@ export class IsoMap {
       g.addColorStop(0, shade(o.bg, 1.12)); g.addColorStop(1, shade(o.bg, 0.88));
       ctx.fillStyle = g;
     } else if (o.animeCampus) {
-      ctx.fillStyle = o.highlight ? '#b02a72' : (isDark ? 'rgba(24, 20, 48, 0.94)' : 'rgba(255, 255, 255, 0.96)');
+      ctx.fillStyle = o.highlight ? '#9e1b32' : (isDark ? 'rgba(28, 16, 21, 0.94)' : 'rgba(255, 253, 249, 0.96)');
     } else if (o.highlight) {
       ctx.fillStyle = isDark ? '#0b1120' : '#ffffff';
     } else ctx.fillStyle = o.dark ? 'rgba(31,45,51,0.92)' : PAL.pillBg;
@@ -1960,7 +2001,7 @@ export class IsoMap {
     ctx.fill();
     ctx.restore();
     if (o.animeCampus) {
-      ctx.strokeStyle = o.highlight ? '#f472b6' : (isDark ? 'rgba(244,114,182,0.4)' : 'rgba(176,42,114,0.35)');
+      ctx.strokeStyle = o.highlight ? '#f5c542' : (isDark ? 'rgba(229, 184, 75, 0.48)' : 'rgba(201, 151, 0, 0.55)');
       ctx.lineWidth = 1.1;
       this._roundRect(ctx, x0, y0, w, h, rad);
       ctx.stroke();
@@ -1981,7 +2022,7 @@ export class IsoMap {
       tx += dotW;
     }
     if (o.animeCampus) {
-      ctx.fillStyle = o.highlight ? '#ffffff' : (isDark ? '#f9a8d4' : '#9d174d');
+      ctx.fillStyle = o.highlight ? '#ffffff' : (isDark ? '#fde8c8' : '#7a1226');
     } else if (o.highlight) {
       ctx.fillStyle = isDark ? '#ffffff' : '#000000';
     } else {
@@ -2115,53 +2156,94 @@ export class IsoMap {
     ctx.restore();
   }
 
-  // แผ่นป้ายโรงพยาบาลสีขาวขอบชมพู + ดอกไม้หน้าป้าย (อ่านจากซ้ายไปขวาเสมอ)
+  // ป้ายศูนย์การแพทย์ มหาวิทยาลัยแม่ฟ้าหลวง (แท่นสีเขียวมรกต + ตัวอักษรนูนสีขาว + พุ่มไม้ดอกด้านหน้า)
   _sign(ctx, it) {
     const { horiz, mid, t, L, z0, z1 } = it;
     const pt = (u, v) => (horiz ? [u, v] : [v, u]);
+    const isDark = this._theme === 'dark';
     const poly = [pt(L[0], mid - t), pt(L[1], mid - t), pt(L[1], mid + t), pt(L[0], mid + t)];
-    this._prism(ctx, poly, z0, z1, '#ffffff', '#f9a8cf', false, { isBuilding: true });
+    this._prism(ctx, poly, z0, z1, '#0d6844', '#178559', false, { isBuilding: true });
     const c = Math.cos(this.angle), s = Math.sin(this.angle);
+    const flowerColors = ['#ffffff', '#fef08a', '#e2f7c5'];
     for (const side of [-1, 1]) {
       const n = horiz ? [0, side] : [side, 0];
       if (n[0] * c - n[1] * s + (n[0] * s + n[1] * c) <= 0.0001) continue;
-      // แปลงดอกไม้หน้าป้าย
-      const bedV = mid + side * (t + 0.75);
-      const bedPoly = [pt(L[0], bedV - 0.5), pt(L[1], bedV - 0.5), pt(L[1], bedV + 0.5), pt(L[0], bedV + 0.5)];
-      this._poly(ctx, bedPoly, z0 + 0.02, '#8fcf7c');
-      if (this.scale >= 1.5) {
-        for (let k = 0; k < 10; k++) {
-          const u = L[0] + ((k + 0.5) / 10) * (L[1] - L[0]);
-          const [fx, fy] = this.project(...pt(u, bedV), z0 + 0.12);
-          ctx.fillStyle = k % 2 ? '#f9a8cf' : '#ffffff';
-          ctx.beginPath(); ctx.arc(fx, fy, Math.max(1, this.scale * 0.22), 0, Math.PI * 2); ctx.fill();
-        }
-      }
-      const v = mid + side * t * 1.03;
+      const v = mid + side * t * 1.02;
       let a = this.project(...pt(L[0], v), z1), b = this.project(...pt(L[1], v), z1), d = this.project(...pt(L[0], v), z0);
       if (b[0] < a[0]) { a = this.project(...pt(L[1], v), z1); b = this.project(...pt(L[0], v), z1); d = this.project(...pt(L[1], v), z0); }
-      if (Math.abs(b[0] - a[0]) < 16) continue;
-      const W = 220, H = 56;
-      ctx.save();
-      ctx.transform((b[0] - a[0]) / W, (b[1] - a[1]) / W, (d[0] - a[0]) / H, (d[1] - a[1]) / H, a[0], a[1]);
-      ctx.fillStyle = this._theme === 'dark' ? '#fff4d6' : '#ffffff';
-      ctx.fillRect(4, 4, W - 8, H - 8);
-      ctx.strokeStyle = '#b02a72'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, W - 8, H - 8);
-      ctx.fillStyle = '#b02a72'; ctx.beginPath(); ctx.arc(24, H / 2, 12, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(21.5, H / 2 - 7, 5, 14); ctx.fillRect(17, H / 2 - 2.5, 14, 5);
-      ctx.fillStyle = '#8c1d5a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = `700 18px "IBM Plex Sans Thai", "Noto Sans Thai", sans-serif`;
-      ctx.fillText(it.text || 'รพ.ศูนย์การแพทย์ มฟล.', W / 2 + 12, H * 0.42, W - 52);
-      ctx.fillStyle = '#6b5a8a'; ctx.font = '600 9px sans-serif';
-      ctx.fillText('MFU MEDICAL CENTER', W / 2 + 12, H * 0.76, W - 52);
-      ctx.restore();
+      if (Math.abs(b[0] - a[0]) >= 16) {
+        const W = 280, H = 82;
+        ctx.save();
+        ctx.transform((b[0] - a[0]) / W, (b[1] - a[1]) / W, (d[0] - a[0]) / H, (d[1] - a[1]) / H, a[0], a[1]);
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#0c6341'); bg.addColorStop(0.5, '#127850'); bg.addColorStop(1, '#0b5b3b');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+        if (isDark) {
+          const up = ctx.createLinearGradient(0, H, 0, 0);
+          up.addColorStop(0, 'rgba(254, 240, 138, 0.24)'); up.addColorStop(1, 'rgba(254, 240, 138, 0)');
+          ctx.fillStyle = up;
+          ctx.fillRect(0, 0, W, H);
+        }
+        // ตราสัญลักษณ์ มฟล. ทรงยอดแหลมสีขาวด้านซ้าย
+        const cx = 30;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.35)'; ctx.shadowBlur = 2; ctx.shadowOffsetX = 1; ctx.shadowOffsetY = 1.5;
+        ctx.fillStyle = '#f4f7f5';
+        ctx.strokeStyle = 'rgba(200, 210, 205, 0.9)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx, 14);
+        ctx.bezierCurveTo(cx + 9, 30, cx + 15, 42, cx + 13, 55);
+        ctx.quadraticCurveTo(cx + 10, 66, cx, 66);
+        ctx.quadraticCurveTo(cx - 10, 66, cx - 13, 55);
+        ctx.bezierCurveTo(cx - 15, 42, cx - 9, 30, cx, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        // ลวดลายภายในตรา มฟล. (สีแดง-ทอง)
+        ctx.strokeStyle = '#9e1b32'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(cx, 50, 6.2, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#c99700';
+        ctx.beginPath(); ctx.arc(cx, 50, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#c99700'; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(cx, 25); ctx.lineTo(cx, 41); ctx.stroke();
+        // ข้อความตัวนูนสีขาว/เงิน 3 บรรทัด
+        const tx = 160, mw = 210;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.35)'; ctx.shadowBlur = 2; ctx.shadowOffsetX = 1; ctx.shadowOffsetY = 1.5;
+        ctx.fillStyle = '#f4f7f5';
+        ctx.font = `800 27px "IBM Plex Sans Thai", "Noto Sans Thai", sans-serif`;
+        ctx.fillText('ศูนย์การแพทย์', tx, 26, mw);
+        ctx.fillStyle = '#e9efeb';
+        ctx.font = `700 13.5px "IBM Plex Sans Thai", "Noto Sans Thai", sans-serif`;
+        ctx.fillText('มหาวิทยาลัยแม่ฟ้าหลวง', tx, 50, mw);
+        ctx.fillStyle = '#eef3f0';
+        ctx.font = '800 13px sans-serif';
+        ctx.fillText('MFU MEDICAL CENTER', tx, 66, mw);
+        ctx.restore();
+      }
+      // พุ่มไม้ตัดแต่งสีเขียว + ดอกไม้ขาว-เหลืองอ่อนหน้าป้าย
+      const bedV = mid + side * (t + 0.85);
+      const bedPoly = [pt(L[0], bedV - 0.55), pt(L[1], bedV - 0.55), pt(L[1], bedV + 0.55), pt(L[0], bedV + 0.55)];
+      this._prism(ctx, bedPoly, 0, 0.55, '#2f6e31', '#4d9444');
+      if (this.scale >= 1.5) {
+        for (let k = 0; k < 14; k++) {
+          const u = L[0] + ((k + 0.5) / 14) * (L[1] - L[0]);
+          const dv = ((k % 3) - 1) * 0.22;
+          const [fx, fy] = this.project(...pt(u, bedV + dv), 0.58);
+          ctx.fillStyle = flowerColors[k % flowerColors.length];
+          ctx.beginPath(); ctx.arc(fx, fy, Math.max(0.9, this.scale * 0.18), 0, Math.PI * 2); ctx.fill();
+        }
+      }
     }
   }
 
   _prism(ctx, poly, z0, z1, side, top, highlight = false, opts = {}) {
     const isDark = this._theme === 'dark';
     const anime = this.opts.enhancedCampus !== false;
-    const highlightColor = isDark ? '#38bdf8' : '#d1428c';
+    const highlightColor = isDark ? '#f5c542' : '#9e1b32';
     const ccw = signedArea(poly) > 0;
     const n = poly.length;
     const c = Math.cos(this.angle), s = Math.sin(this.angle);
@@ -2256,7 +2338,7 @@ export class IsoMap {
 
     if (highlight) {
       ctx.save();
-      ctx.shadowColor = isDark ? 'rgba(56, 189, 248, 0.75)' : 'rgba(2, 132, 199, 0.75)';
+      ctx.shadowColor = isDark ? 'rgba(245, 197, 66, 0.75)' : 'rgba(158, 27, 50, 0.65)';
       ctx.shadowBlur = 12;
       ctx.strokeStyle = highlightColor;
       ctx.lineWidth = 2.5;

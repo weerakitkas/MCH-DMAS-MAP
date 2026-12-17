@@ -91,15 +91,15 @@
    "building_id": "bld_campus",
    "level": 14,
    "name": "ภาพรวม",
-   "width": 303.6,
-   "height": 312,
+   "width": 600,
+   "height": 600,
    "plan_image": null,
    "plan_opacity": 0.5,
    "style": "campus",
    "overlay": {
     "src": "img/mch_satellite.png",
-    "x": -323,
-    "y": 378,
+    "x": -175,
+    "y": 522,
     "scale": 0.93,
     "rot": -90,
     "opacity": 0.55,
@@ -9589,36 +9589,36 @@
    "kind": "building",
    "polygon": [
     [
-     78,
-     40
+     204,
+     140
     ],
     [
-     134,
-     40
+     286,
+     140
     ],
     [
-     134,
-     56
+     286,
+     196
     ],
     [
-     124,
-     56
+     268,
+     196
     ],
     [
-     124,
-     67
+     268,
+     178
     ],
     [
-     88,
-     67
+     224,
+     178
     ],
     [
-     88,
-     56
+     224,
+     196
     ],
     [
-     78,
-     56
+     204,
+     196
     ]
    ],
    "color": "#f07ab8",
@@ -9633,42 +9633,6 @@
    "_roofH": 15.5
   },
   {
-   "id": "c_mch_north",
-   "floor_id": "flr_campus",
-   "code": "OPD",
-   "name": "อาคารผู้ป่วยนอก · คลินิกพิเศษ",
-   "short_name": "คลินิกพิเศษ",
-   "kind": "building",
-   "polygon": [
-    [
-     54,
-     76
-    ],
-    [
-     80,
-     76
-    ],
-    [
-     80,
-     94
-    ],
-    [
-     54,
-     94
-    ]
-   ],
-   "color": "#a78bdb",
-   "height": 6.2,
-   "levels": 3,
-   "link_floor": "flr_mch_2",
-   "capacity": 60,
-   "seats": false,
-   "decor": null,
-   "desk": null,
-   "door_node_id": "c_p_opd",
-   "_roofH": 6.2
-  },
-  {
    "id": "c_flat6",
    "floor_id": "flr_campus",
    "code": "MED",
@@ -9677,20 +9641,20 @@
    "kind": "building",
    "polygon": [
     [
-     19.5,
-     39.5
+     134,
+     136
     ],
     [
-     65.5,
-     39.5
+     200,
+     136
     ],
     [
-     65.5,
-     65.5
+     200,
+     166
     ],
     [
-     19.5,
-     65.5
+     134,
+     166
     ]
    ],
    "color": "#f2d14b",
@@ -9713,20 +9677,28 @@
    "kind": "building",
    "polygon": [
     [
-     42,
-     134
+     177,
+     272
     ],
     [
-     94,
-     134
+     228,
+     272
     ],
     [
-     94,
-     156
+     228,
+     322
     ],
     [
-     42,
-     156
+     204,
+     322
+    ],
+    [
+     204,
+     294
+    ],
+    [
+     177,
+     294
     ]
    ],
    "color": "#5cc26c",
@@ -9749,20 +9721,20 @@
    "kind": "building",
    "polygon": [
     [
-     74,
-     186
+     228,
+     336
     ],
     [
-     98,
-     186
+     256,
+     336
     ],
     [
-     98,
-     232
+     256,
+     394
     ],
     [
-     74,
-     232
+     228,
+     394
     ]
    ],
    "color": "#4a90d9",
@@ -9785,20 +9757,20 @@
    "kind": "building",
    "polygon": [
     [
-     78,
-     15
+     238,
+     96
     ],
     [
-     124,
-     15
+     286,
+     96
     ],
     [
-     124,
-     30
+     286,
+     122
     ],
     [
-     78,
-     30
+     238,
+     122
     ]
    ],
    "color": "#60a5fa",
@@ -9821,20 +9793,20 @@
    "kind": "building",
    "polygon": [
     [
-     163,
-     40.5
+     338,
+     145
     ],
     [
-     195,
-     40.5
+     388,
+     145
     ],
     [
-     195,
-     64.5
+     388,
+     202
     ],
     [
-     163,
-     64.5
+     338,
+     202
     ]
    ],
    "color": "#f5a35c",
@@ -9857,20 +9829,20 @@
    "kind": "building",
    "polygon": [
     [
-     144,
-     14
+     296,
+     86
     ],
     [
-     158,
-     14
+     310,
+     86
     ],
     [
-     158,
-     30
+     310,
+     102
     ],
     [
-     144,
-     30
+     296,
+     102
     ]
    ],
    "color": "#f07ab8",
@@ -9889,20 +9861,20 @@
    "kind": "building",
    "polygon": [
     [
-     162,
-     14
+     314,
+     86
     ],
     [
-     176,
-     14
+     328,
+     86
     ],
     [
-     176,
-     30
+     328,
+     102
     ],
     [
-     162,
-     30
+     314,
+     102
     ]
    ],
    "color": "#5cc26c",
@@ -9921,20 +9893,20 @@
    "kind": "building",
    "polygon": [
     [
-     180,
-     14
+     332,
+     86
     ],
     [
-     194,
-     14
+     346,
+     86
     ],
     [
-     194,
-     30
+     346,
+     102
     ],
     [
-     180,
-     30
+     332,
+     102
     ]
    ],
    "color": "#f2d14b",
@@ -9953,20 +9925,20 @@
    "kind": "building",
    "polygon": [
     [
-     198,
-     16
+     350,
+     86
     ],
     [
-     212,
-     16
+     364,
+     86
     ],
     [
-     212,
-     30
+     364,
+     100
     ],
     [
-     198,
-     30
+     350,
+     100
     ]
    ],
    "color": "#4a90d9",
@@ -9985,20 +9957,20 @@
    "kind": "building",
    "polygon": [
     [
-     144,
-     4
+     296,
+     72
     ],
     [
-     154,
-     4
+     306,
+     72
     ],
     [
-     154,
-     11
+     306,
+     80
     ],
     [
-     144,
-     11
+     296,
+     80
     ]
    ],
    "color": "#e3e8ea",
@@ -10017,20 +9989,20 @@
    "kind": "building",
    "polygon": [
     [
-     94.5,
-     79.5
+     247,
+     219
     ],
     [
-     129.5,
-     79.5
+     283,
+     219
     ],
     [
-     129.5,
-     114.5
+     283,
+     255
     ],
     [
-     94.5,
-     114.5
+     247,
+     255
     ]
    ],
    "color": "#38bdf8",
@@ -10049,20 +10021,20 @@
    "kind": "building",
    "polygon": [
     [
-     104.5,
-     162
+     262,
+     307
     ],
     [
-     120.5,
-     162
+     278,
+     307
     ],
     [
-     120.5,
-     178
+     278,
+     323
     ],
     [
-     104.5,
-     178
+     262,
+     323
     ]
    ],
    "color": "#5cc26c",
@@ -10081,20 +10053,20 @@
    "kind": "building",
    "polygon": [
     [
-     147.5,
-     79
+     296,
+     218
     ],
     [
-     187,
-     79
+     336,
+     218
     ],
     [
-     187,
-     155.5
+     336,
+     298
     ],
     [
-     147.5,
-     155.5
+     296,
+     298
     ]
    ],
    "color": "#b0bec5",
@@ -10113,20 +10085,20 @@
    "kind": "building",
    "polygon": [
     [
-     48,
-     100
+     192,
+     216
     ],
     [
-     82,
-     100
+     234,
+     216
     ],
     [
-     82,
-     128
+     234,
+     258
     ],
     [
-     48,
-     128
+     192,
+     258
     ]
    ],
    "color": "#b0bec5",
@@ -10145,58 +10117,26 @@
    "kind": "building",
    "polygon": [
     [
-     140,
-     42
+     304,
+     162
     ],
     [
-     158,
-     42
+     328,
+     162
     ],
     [
-     158,
-     68
+     328,
+     202
     ],
     [
-     140,
-     68
+     304,
+     202
     ]
    ],
    "color": "#b0bec5",
    "height": 0.15,
    "levels": 1,
    "decor": "parking",
-   "seats": false,
-   "_roofH": 0.2
-  },
-  {
-   "id": "c_sport",
-   "floor_id": "flr_campus",
-   "code": "COURT",
-   "name": "ลานกีฬาบุคลากร",
-   "short_name": "ลานกีฬา",
-   "kind": "building",
-   "polygon": [
-    [
-     206,
-     62
-    ],
-    [
-     232,
-     62
-    ],
-    [
-     232,
-     98
-    ],
-    [
-     206,
-     98
-    ]
-   ],
-   "color": "#f2b38f",
-   "height": 0.15,
-   "levels": 1,
-   "decor": "field",
    "seats": false,
    "_roofH": 0.2
   },
@@ -10209,20 +10149,20 @@
    "kind": "building",
    "polygon": [
     [
-     122,
-     236
+     236,
+     483
     ],
     [
-     136,
-     236
+     250,
+     483
     ],
     [
-     136,
-     244
+     250,
+     491
     ],
     [
-     122,
-     244
+     236,
+     491
     ]
    ],
    "color": "#f07ab8",
@@ -10987,383 +10927,457 @@
   {
    "id": "c_hw_n",
    "floor_id": "flr_campus",
-   "x": 8,
-   "y": 258,
+   "x": 40,
+   "y": 466.5,
    "kind": "gate",
    "name": "← ทล.1 ไปแม่สาย"
   },
   {
    "id": "c_hw_jct",
    "floor_id": "flr_campus",
-   "x": 112.5,
-   "y": 258,
+   "x": 260.5,
+   "y": 504.3,
    "kind": "junction",
    "name": "แยกเข้า รพ.ศูนย์การแพทย์"
   },
   {
    "id": "c_hw_s",
    "floor_id": "flr_campus",
-   "x": 296,
-   "y": 258,
+   "x": 560,
+   "y": 555.5,
    "kind": "gate",
    "name": "ทล.1 ไปเมืองเชียงราย →"
   },
   {
    "id": "c_bvd_1",
    "floor_id": "flr_campus",
-   "x": 112.5,
-   "y": 218,
+   "x": 274,
+   "y": 355,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb2_0",
    "floor_id": "flr_campus",
-   "x": 112.5,
-   "y": 181.5,
+   "x": 270.0,
+   "y": 326.5,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb2_1",
    "floor_id": "flr_campus",
-   "x": 120.6,
-   "y": 178.1,
+   "x": 278.13,
+   "y": 323.13,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb2_2",
    "floor_id": "flr_campus",
-   "x": 124,
-   "y": 170,
+   "x": 281.5,
+   "y": 315.0,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb2_3",
    "floor_id": "flr_campus",
-   "x": 120.6,
-   "y": 161.9,
+   "x": 278.13,
+   "y": 306.87,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb2_4",
    "floor_id": "flr_campus",
-   "x": 112.5,
-   "y": 158.5,
+   "x": 270.0,
+   "y": 303.5,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb2_5",
    "floor_id": "flr_campus",
-   "x": 104.4,
-   "y": 161.9,
+   "x": 261.87,
+   "y": 306.87,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb2_6",
    "floor_id": "flr_campus",
-   "x": 101,
-   "y": 170,
+   "x": 258.5,
+   "y": 315.0,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb2_7",
    "floor_id": "flr_campus",
-   "x": 104.4,
-   "y": 178.1,
+   "x": 261.87,
+   "y": 323.13,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_r1063_mid",
    "floor_id": "flr_campus",
-   "x": 195,
-   "y": 170,
+   "x": 346,
+   "y": 312,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_r1063_gate",
    "floor_id": "flr_campus",
-   "x": 296,
-   "y": 170,
-   "kind": "gate",
+   "x": 440,
+   "y": 300,
+   "kind": "junction",
    "name": "ไป ทล.1063 →"
   },
   {
    "id": "c_well_rd",
    "floor_id": "flr_campus",
-   "x": 101,
-   "y": 208,
+   "x": 258.5,
+   "y": 352,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_p_well",
    "floor_id": "flr_campus",
-   "x": 96,
-   "y": 208,
+   "x": 256,
+   "y": 352,
    "kind": "portal",
    "name": "หน้า Wellness Center"
   },
   {
    "id": "c_ave_mid",
    "floor_id": "flr_campus",
-   "x": 112.5,
-   "y": 138,
+   "x": 267.5,
+   "y": 281,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb1_0",
    "floor_id": "flr_campus",
-   "x": 112.5,
-   "y": 119.5,
+   "x": 265.0,
+   "y": 259.0,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb1_1",
    "floor_id": "flr_campus",
-   "x": 123.5,
-   "y": 116.6,
+   "x": 276.0,
+   "y": 256.05,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb1_2",
    "floor_id": "flr_campus",
-   "x": 131.6,
-   "y": 108.5,
+   "x": 284.05,
+   "y": 248.0,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb1_3",
    "floor_id": "flr_campus",
-   "x": 134.5,
-   "y": 97.5,
+   "x": 287.0,
+   "y": 237.0,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb1_4",
    "floor_id": "flr_campus",
-   "x": 131.6,
-   "y": 86.5,
+   "x": 284.05,
+   "y": 226.0,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb1_5",
    "floor_id": "flr_campus",
-   "x": 123.5,
-   "y": 78.4,
+   "x": 276.0,
+   "y": 217.95,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb1_6",
    "floor_id": "flr_campus",
-   "x": 112.5,
-   "y": 75.5,
+   "x": 265.0,
+   "y": 215.0,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb1_7",
    "floor_id": "flr_campus",
-   "x": 101.5,
-   "y": 78.4,
+   "x": 254.0,
+   "y": 217.95,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb1_8",
    "floor_id": "flr_campus",
-   "x": 93.4,
-   "y": 86.5,
+   "x": 245.95,
+   "y": 226.0,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb1_9",
    "floor_id": "flr_campus",
-   "x": 90.5,
-   "y": 97.5,
+   "x": 243.0,
+   "y": 237.0,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb1_10",
    "floor_id": "flr_campus",
-   "x": 93.4,
-   "y": 108.5,
+   "x": 245.95,
+   "y": 248.0,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_rb1_11",
    "floor_id": "flr_campus",
-   "x": 101.5,
-   "y": 116.6,
+   "x": 254.0,
+   "y": 256.05,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_mch_drop",
    "floor_id": "flr_campus",
-   "x": 106,
-   "y": 70.5,
+   "x": 255,
+   "y": 206,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_p_mch",
    "floor_id": "flr_campus",
-   "x": 106,
-   "y": 66,
+   "x": 255,
+   "y": 196,
    "kind": "portal",
    "name": "โถงทางเข้าหลัก MCH"
   },
   {
    "id": "c_north_j1",
    "floor_id": "flr_campus",
-   "x": 86,
-   "y": 97.5,
+   "x": 238,
+   "y": 237,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_north_j2",
    "floor_id": "flr_campus",
-   "x": 83,
-   "y": 71,
+   "x": 238,
+   "y": 206,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_north_j3",
    "floor_id": "flr_campus",
-   "x": 45,
-   "y": 72,
+   "x": 180,
+   "y": 206,
    "kind": "junction",
    "name": null
   },
   {
-   "id": "c_p_opd",
-   "floor_id": "flr_campus",
-   "x": 67.5,
-   "y": 96.5,
-   "kind": "portal",
-   "name": "ทางเข้าคลินิกพิเศษ"
-  },
-  {
    "id": "c_p_med",
    "floor_id": "flr_campus",
-   "x": 45,
-   "y": 67,
+   "x": 165,
+   "y": 168,
    "kind": "portal",
    "name": "ทางเข้าสำนักแพทย์"
   },
   {
    "id": "c_dent_rd",
    "floor_id": "flr_campus",
-   "x": 98,
-   "y": 138,
+   "x": 232,
+   "y": 265,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_p_dent",
    "floor_id": "flr_campus",
-   "x": 88,
-   "y": 144,
+   "x": 228,
+   "y": 285,
    "kind": "portal",
    "name": "ทางเข้าทันตกรรม"
   },
   {
    "id": "c_south_j1",
    "floor_id": "flr_campus",
-   "x": 136,
-   "y": 97.5,
+   "x": 291,
+   "y": 237,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_south_j2",
    "floor_id": "flr_campus",
-   "x": 136,
-   "y": 72,
+   "x": 294,
+   "y": 206,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_south_j3",
    "floor_id": "flr_campus",
-   "x": 162,
-   "y": 72,
+   "x": 333,
+   "y": 206,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_south_j4",
    "floor_id": "flr_campus",
-   "x": 195,
-   "y": 72,
+   "x": 346,
+   "y": 206,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_p_dorm",
    "floor_id": "flr_campus",
-   "x": 180,
-   "y": 74,
+   "x": 338,
+   "y": 195,
    "kind": "portal",
    "name": "ทางเข้าหอพักบุคลากร"
   },
   {
    "id": "c_back_e",
    "floor_id": "flr_campus",
-   "x": 136,
-   "y": 35,
+   "x": 294,
+   "y": 131,
    "kind": "junction",
    "name": null
   },
   {
    "id": "c_back_w",
    "floor_id": "flr_campus",
-   "x": 68.5,
-   "y": 35.5,
+   "x": 124,
+   "y": 131,
    "kind": "junction",
    "name": null
+  },
+  {
+   "id": "c_hw_w",
+   "floor_id": "flr_campus",
+   "x": 156,
+   "y": 486.4,
+   "kind": "junction",
+   "name": "ทล.1 ฝั่งเหนือ"
+  },
+  {
+   "id": "c_hw_1063",
+   "floor_id": "flr_campus",
+   "x": 390,
+   "y": 526.4,
+   "kind": "junction",
+   "name": "แยก ทล.1 – ทล.1063"
+  },
+  {
+   "id": "c_bvd_s",
+   "floor_id": "flr_campus",
+   "x": 280,
+   "y": 403,
+   "kind": "junction",
+   "name": "ถนนทางเข้า รพ. (ช่วงต้น)"
+  },
+  {
+   "id": "c_1063_0",
+   "floor_id": "flr_campus",
+   "x": 407,
+   "y": 514.5,
+   "kind": "junction",
+   "name": "ทล.1063 (โค้งใต้)"
+  },
+  {
+   "id": "c_1063_1",
+   "floor_id": "flr_campus",
+   "x": 420,
+   "y": 410,
+   "kind": "junction",
+   "name": "ทล.1063 (หน้า รพ.)"
+  },
+  {
+   "id": "c_1063_2",
+   "floor_id": "flr_campus",
+   "x": 445,
+   "y": 187,
+   "kind": "junction",
+   "name": "ทล.1063 (ตะวันออก)"
+  },
+  {
+   "id": "c_1063_3",
+   "floor_id": "flr_campus",
+   "x": 416,
+   "y": 104,
+   "kind": "junction",
+   "name": "แยก ทล.1063 – ซอยหลัง รพ."
+  },
+  {
+   "id": "c_1063_4",
+   "floor_id": "flr_campus",
+   "x": 366,
+   "y": 20,
+   "kind": "junction",
+   "name": "ทล.1063 (ช่วงเหนือ)"
+  },
+  {
+   "id": "c_1063_n",
+   "floor_id": "flr_campus",
+   "x": 356,
+   "y": 4,
+   "kind": "gate",
+   "name": "ทล.1063 ไปนางแล →"
+  },
+  {
+   "id": "c_east_1",
+   "floor_id": "flr_campus",
+   "x": 355,
+   "y": 118,
+   "kind": "junction",
+   "name": "ทางเชื่อมฝั่งตะวันออก 1"
+  },
+  {
+   "id": "c_east_2",
+   "floor_id": "flr_campus",
+   "x": 386,
+   "y": 110,
+   "kind": "junction",
+   "name": "ทางเชื่อมฝั่งตะวันออก 2"
+  },
+  {
+   "id": "c_med_nw",
+   "floor_id": "flr_campus",
+   "x": 124,
+   "y": 180,
+   "kind": "junction",
+   "name": "ทางเลี้ยวเหนือสำนักแพทย์"
   }
  ],
  "edges": [
   {
-   "id": "ce_001",
-   "node_a": "c_hw_n",
-   "node_b": "c_hw_jct",
-   "kind": "road",
-   "accessible": true
-  },
-  {
-   "id": "ce_002",
-   "node_a": "c_hw_jct",
-   "node_b": "c_hw_s",
-   "kind": "road",
-   "accessible": true
-  },
-  {
    "id": "ce_003",
    "node_a": "c_hw_jct",
-   "node_b": "c_bvd_1",
+   "node_b": "c_bvd_s",
    "kind": "road",
    "accessible": true
   },
@@ -11599,13 +11613,6 @@
    "accessible": true
   },
   {
-   "id": "ce_037",
-   "node_a": "c_north_j1",
-   "node_b": "c_p_opd",
-   "kind": "path",
-   "accessible": true
-  },
-  {
    "id": "ce_038",
    "node_a": "c_north_j3",
    "node_b": "c_p_med",
@@ -11692,7 +11699,119 @@
   {
    "id": "ce_050",
    "node_a": "c_back_w",
-   "node_b": "c_north_j2",
+   "node_b": "c_med_nw",
+   "kind": "walk",
+   "accessible": true
+  },
+  {
+   "id": "ce_001",
+   "node_a": "c_hw_n",
+   "node_b": "c_hw_w",
+   "kind": "road",
+   "accessible": true
+  },
+  {
+   "id": "ce_002",
+   "node_a": "c_hw_w",
+   "node_b": "c_hw_jct",
+   "kind": "road",
+   "accessible": true
+  },
+  {
+   "id": "ce_051",
+   "node_a": "c_hw_jct",
+   "node_b": "c_hw_1063",
+   "kind": "road",
+   "accessible": true
+  },
+  {
+   "id": "ce_052",
+   "node_a": "c_hw_1063",
+   "node_b": "c_hw_s",
+   "kind": "road",
+   "accessible": true
+  },
+  {
+   "id": "ce_053",
+   "node_a": "c_bvd_s",
+   "node_b": "c_bvd_1",
+   "kind": "road",
+   "accessible": true
+  },
+  {
+   "id": "ce_054",
+   "node_a": "c_hw_1063",
+   "node_b": "c_1063_0",
+   "kind": "road",
+   "accessible": true
+  },
+  {
+   "id": "ce_055",
+   "node_a": "c_1063_0",
+   "node_b": "c_1063_1",
+   "kind": "road",
+   "accessible": true
+  },
+  {
+   "id": "ce_056",
+   "node_a": "c_1063_1",
+   "node_b": "c_r1063_gate",
+   "kind": "road",
+   "accessible": true
+  },
+  {
+   "id": "ce_057",
+   "node_a": "c_r1063_gate",
+   "node_b": "c_1063_2",
+   "kind": "road",
+   "accessible": true
+  },
+  {
+   "id": "ce_058",
+   "node_a": "c_1063_2",
+   "node_b": "c_1063_3",
+   "kind": "road",
+   "accessible": true
+  },
+  {
+   "id": "ce_059",
+   "node_a": "c_1063_3",
+   "node_b": "c_1063_4",
+   "kind": "road",
+   "accessible": true
+  },
+  {
+   "id": "ce_060",
+   "node_a": "c_1063_4",
+   "node_b": "c_1063_n",
+   "kind": "road",
+   "accessible": true
+  },
+  {
+   "id": "ce_061",
+   "node_a": "c_back_e",
+   "node_b": "c_east_1",
+   "kind": "walk",
+   "accessible": true
+  },
+  {
+   "id": "ce_062",
+   "node_a": "c_east_1",
+   "node_b": "c_east_2",
+   "kind": "walk",
+   "accessible": true
+  },
+  {
+   "id": "ce_063",
+   "node_a": "c_east_2",
+   "node_b": "c_1063_3",
+   "kind": "walk",
+   "accessible": true
+  },
+  {
+   "id": "ce_064",
+   "node_a": "c_med_nw",
+   "node_b": "c_north_j3",
    "kind": "walk",
    "accessible": true
   }

@@ -39,8 +39,8 @@ const STAGES = { register: 'ลงทะเบียน', screening: 'คัด�
 
 const DEFAULT_MCH_OVERLAY = {
   src: 'img/mch_satellite.png',
-  x: -323,
-  y: 378,
+  x: -175,
+  y: 522,
   scale: 0.93,
   rot: -90,
   opacity: 0.55,
